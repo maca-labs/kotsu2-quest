@@ -395,7 +395,7 @@ function checkPracticeField(step,value,field,alert,help){
  }
 }
 function renderAction(step,callback,namespace='step',receipt=null){
- const group=h('div',{class:'action-group',tabindex:'-1'},h('h3',{class:'action-instruction'},namespace==='step'?getFxOperationInstruction(step):step.instruction)),confirmation=namespace==='step'?getFxOrderConfirmation(state,step):null;
+ const group=h('div',{class:'action-group',tabindex:'-1'},!step.decision&&h('h3',{class:'action-instruction'},namespace==='step'?getFxOperationInstruction(step):step.instruction)),confirmation=namespace==='step'?getFxOrderConfirmation(state,step):null;
  const shownDetails=Array.isArray(step.details)&&step.result?step.details.map(text=>text===step.result?'操作後の変化：'+text:text):step.details,details=detailsBlock(shownDetails);
  const marketLesson=namespace==='step' && (step.questId==='TC-01'||step.questId==='TC-02');
  const cryptoTrial=!step.manualTrial&&namespace==='boss' && /^CH[56]-/.test(step.id);
@@ -641,7 +641,7 @@ function trialCard(task,step,rs,kind,id,submit){
  container.append(small(`この場面の操作　${number+1} / ${actions.length}`),h('h2',{},step.decision?'手を止めて、明細を確認':task.title),!step.decision&&task.instruction!==task.title?p(task.instruction):'',detailsBlock(prompt));
  if(sealed.length)container.append(p('✓ '+sealed.slice(-2).join('　／　'),'trail-stamp'));
  const copy=step.paste?(rs.snapshot??rs.snapshots)?.clipboard:undefined;
- const control=renderAction({...step,details:step.decision?[]:step.details,manualTrial:true},v=>submit(step.paste?copy:v),kind);
+ const control=renderAction({...step,details:step.decision?null:step.details,manualTrial:true},v=>submit(step.paste?copy:v),kind);
  if(step.field==='profit'&&id==='TC-02')container.append(h('strong',{class:'trail-stamp'},'◆ 入金の封印が解けた！　残りは利益だけだよ。'));
  container.append(control,h('div',{id:'action-error',role:'alert',class:'error',hidden:!ui.error},ui.error),
   hintsFor(task,step,trialKey({type:kind==='boss'?'BOSS':'REVIEW_ACTION',id,actionId:step.id})));
