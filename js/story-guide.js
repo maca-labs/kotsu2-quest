@@ -1,3 +1,4 @@
+import {shopStep} from './shop-practice.js';
 import {chapters,chapterById,quests,questById,stepById} from './content.js';
 import {chapterResumeKey,questAvailable,questState,bossAvailable} from './engine.js';
 import {getAdventure,questBrief} from './adventure.js';
@@ -110,7 +111,7 @@ export function getStoryGuide(state,{chapterId,view='world'}={}){
  if(view==='home'&&!state.started)return {...base,eyebrow:'はじめてなら、ここから',title:'まずは郵便屋ミナの、小さなお願いから',story:chapterStories['CH-0'].story,houseName:chapterStories['CH-0'].house,instruction:'序章で、メールを開く・写す・保存する操作を一緒に練習しよう。好きな章から始めても大丈夫です。',actionLabel:'おすすめの序章へ出発',action:{type:'chapter',id:'CH-0'},milestones:[{label:'郵便屋の家で話を聞く',state:'current'},{label:'スマホで言葉を取り戻す',state:'later'},{label:'手帳を手に次の町へ',state:'later'}]};
  const resumeKey=chapterResumeKey(state,id);
  if(resumeKey){
-  const record=state.questStates[resumeKey],quest=questById[record.questId],step=stepById[quest.stepIds[record.index]],brief=questBrief(quest),adventure=getAdventure(state,quest,step);
+  const record=state.questStates[resumeKey],quest=questById[record.questId],step=shopStep(stepById[quest.stepIds[record.index]]),brief=questBrief(quest),adventure=getAdventure(state,quest,step);
   return {...base,questId:quest.id,recordKey:resumeKey,routeId:record.routeId,client:brief.client,title:`${brief.client}の用事を、つづけよう`,story:`${brief.incident} ${brief.goal}`,instruction:`次の操作：${step.instruction} 途中の入力を残したまま、練習スマホへ戻れます。`,actionLabel:'いまのスマホ練習へ',action:{type:'resume',id:resumeKey},milestones:[{label:'依頼を受ける',state:'done'},{label:adventure?.currentStage?.title??'結果を一つずつ確かめる',state:'current'},{label:'結果を村人へ知らせる',state:'later'}],controlsHint:'町へ戻っても続きは残ります。「これは何？」や「酒場で聞く」から相談できます。'};
  }
  const report=unreportedRequest(state,id),finished=report?.quest;

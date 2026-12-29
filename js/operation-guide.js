@@ -7,7 +7,7 @@ export function mountOperationGuide({document:doc,phone,step,showInstruction=fal
  const empty={destroy(){},scrollToTarget(){return false;}};
  if(!doc||!phone)return empty;
  mounted.get(phone)?.destroy();
- const resolveTarget=()=>{const field=phone.querySelector('[data-guide-target]');if(!field)return null;const tag=String(field.tagName??'').toUpperCase(),filled=['INPUT','TEXTAREA','SELECT'].includes(tag)&&!field.readOnly&&field.getAttribute?.('aria-invalid')!=='true'&&String(field.value??'').trim()!=='';return filled?phone.querySelector('[data-guide-submit]')??field:field;};
+ const resolveTarget=()=>{const field=phone.querySelector('[data-guide-target]');if(!field)return null;const tag=String(field.tagName??'').toUpperCase(),filled=field.dataset?.chosen==='true'||['INPUT','TEXTAREA','SELECT'].includes(tag)&&!field.readOnly&&field.getAttribute?.('aria-invalid')!=='true'&&String(field.value??'').trim()!=='';return filled?phone.querySelector('[data-guide-submit]')??field:field;};
  let target=resolveTarget();if(!target)return empty;
  const win=doc.defaultView,hadHost=phone.classList.contains(HOST),listeners=[];
  let destroyed=false,frame=null,ownedTargetClass=false;
@@ -38,7 +38,7 @@ export function mountOperationGuide({document:doc,phone,step,showInstruction=fal
   const edit=['INPUT','TEXTAREA'].includes(tag)&&!target.readOnly&&!['checkbox','radio','button','submit','reset','range','file','hidden'].includes(type)&&step?.type!=='focus';
   const confirming=phone.querySelector('[data-guide-target]')!==target&&phone.querySelector('[data-guide-submit]')===target;
   const submitName=String(target.textContent??'').trim()||'次へ';
-  const prompt=target.getAttribute?.('aria-invalid')==='true'?(tag==='SELECT'?'この欄を開いて選び直そう。':'この欄の数字を直そう。'):showInstruction?(confirming?`「${submitName}」を押そう。`:step?.instruction??(edit?'ここへ入力':'ここをタップ')):edit?'ここへ入力':'ここをタップ';if(label.textContent!==prompt)label.textContent=prompt;
+  const prompt=target.classList?.contains?.('shop-options')?'候補を1つ選ぼう。':target.getAttribute?.('aria-invalid')==='true'?(tag==='SELECT'?'この欄を開いて選び直そう。':'この欄の数字を直そう。'):showInstruction?(confirming?`「${submitName}」を押そう。`:step?.instruction??(edit?'ここへ入力':'ここをタップ')):edit?'ここへ入力':'ここをタップ';if(label.textContent!==prompt)label.textContent=prompt;
   if (target.hasAttribute?.('data-phone-app')) {
    const grid = target.parentElement;
    const tile = target.getBoundingClientRect();

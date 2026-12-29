@@ -1,3 +1,4 @@
+import {shopStep} from './shop-practice.js';
 import {getTavern} from './rooms.js';
 import * as help from './help.js';
 import {getAdventure,getChapterChanges,questBrief,getTavernAdvice,getAdventureChronicle,recoveryReaction} from './adventure.js';
@@ -12,7 +13,7 @@ const paragraph=text=>el('p','',text);
 const button=(text,fn,cls='')=>{const n=el('button',cls,text);n.type='button';n.addEventListener('click',fn);return n;};
 const heading=text=>el('h3','',text);
 function person(name){const c=el('canvas','portrait');c.setAttribute('aria-hidden','true');drawCharacterPortrait(c,name);return c;}
-function currentContext(state){const matches=record=>questById[record?.questId]?.chapterId===state.currentChapter;const active=state.questStates[state.activeQuestKey];const inChapter=Object.values(state.questStates).filter(matches);const record=matches(active)&&!active.completed?active:inChapter.find(r=>!r.completed);const q=record?questById[record.questId]:questById[getStoryGuide(state).questId]??questById[inChapter.at(-1)?.questId]??quests.find(q=>q.chapterId===state.currentChapter&&!q.extra);return {q,step:q&&record&&!record.completed?stepById[q.stepIds[record.index]]:null};}
+function currentContext(state){const matches=record=>questById[record?.questId]?.chapterId===state.currentChapter;const active=state.questStates[state.activeQuestKey];const inChapter=Object.values(state.questStates).filter(matches);const record=matches(active)&&!active.completed?active:inChapter.find(r=>!r.completed);const q=record?questById[record.questId]:questById[getStoryGuide(state).questId]??questById[inChapter.at(-1)?.questId]??quests.find(q=>q.chapterId===state.currentChapter&&!q.extra);return {q,step:q&&record&&!record.completed?shopStep(stepById[q.stepIds[record.index]]):null};}
 
 function recentAdventure(state){
  for(let i=state.journal.length-1;i>=0;i--){
@@ -21,7 +22,7 @@ function recentAdventure(state){
   const step=stepById[c.id],q=questById[step?.questId];
   if(!q)continue;
   const record=state.questStates[c.recordKey??q.id]??Object.values(state.questStates).findLast(r=>r.questId===q.id);
-  const next=stepById[q.stepIds[record?.index]];
+  const next=shopStep(stepById[q.stepIds[record?.index]]);
   const detail=step.result??step.label??step.instruction;
   return `直前の用事は「${q.title}」。${detail}${next?'　次は'+next.instruction:'　最後まで確かめたね。'}`;
  }

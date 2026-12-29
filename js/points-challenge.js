@@ -127,7 +127,7 @@ function reviewCases(id, round) {
     case 'PO-01': return [message(round, true)];
     case 'PO-02': return [shopping(round)[0]];
     case 'PO-03': return shopping(round).slice(1, 3);
-    case 'PO-04': return [receiptMail(round), shopping(round)[3]];
+    case 'PO-04': return [receiptMail(round), shopping(round, true)[3]];
     case 'PO-05': return [shopping((round + 1) % 3)[3]];
     case 'PO-06': return [shopping(round)[4]];
     case 'BK-01': return [banking(round)[0]];
@@ -186,7 +186,7 @@ function receiptMail(i) {
     [`ハルの注文は ${order}。通知は閉じてしまったよ。`], [
       choose('mailId', '受信履歴', order, [choice(order, `注文控え ${order}`), choice('old', '注文控え M-521'), choice('ad', '新商品の案内')],
         '注文控えの番号をハルのメモと比べよう。', { label: 'メールを開く', effect: { activeApp: 'mail', receiptMail: order } }),
-      choose('app', '最近使ったアプリ', 'browser', [choice('mail', 'メール'), choice('browser', 'ブラウザー'), choice('memo', 'メモ')],
+      choose('app', '最近使ったアプリ', 'browser', [choice('browser', 'ブラウザー'), choice('mail', 'メール'), choice('memo', 'メモ')],
         '購入したお店はどのアプリにあるかな？', { label: 'このアプリに戻る', details: [`${order} の購入先はまいにちストアです。`], effect: { activeApp: 'browser' } }),
       choose('tab', 'ブラウザーのタブ', 'shop', [choice('shop', 'まいにちストア　購入履歴'), choice('mall', 'モール　ポイント通帳')],
         '買い物の記録とポイントの記録は別のページにあるよ。', { label: 'タブを開く', effect: { activeTab: 'shop' } }),
@@ -195,13 +195,58 @@ function receiptMail(i) {
     `${order} はメールの受信履歴から見つかったね。購入した店のタブで注文をたどれたよ。`);
 }
 
-function shopping(i) {
+// Both exercises keep the original day, evidence and inquire actions and
+// effects. Old journals store the order number, not its position or label.
+function inquiry(shop, order, day, beforeDue) {
+  const first = day + 1;
+  const other = order.replace(/(\d)(\d)$/, '$2$1');
+  if (beforeDue) {
+    return exercise('points', [2, 3], `${shop}の注文控え`, 'ミナが通帳を開いたよ。いつまで待つか考えて、正しい控えを残そう。',
+      [`注文 ${order} ／ 通帳を開いたのは${day}日目。まだ判定待ち。`,
+        `承認予定は${day}日目まで。判定待ちが続いたら、翌日から問い合わせできるよ。`], [
+        enter('day', '最初に問い合わせられる日（何日目）', first, '予定の最後の日も待つ期間に入るよ。次の日は何日目かな？'),
+        choose('evidence', '通帳を開いた日にすること', order, [
+          choice('other', `${other} の注文と案件条件を保存して待つ`),
+          choice(order, `${order} の注文と案件条件を保存して待つ`),
+          choice('product', `${order} の注文と案件条件をすぐ送る`)],
+          '控えと通帳で注文番号の最後まで見比べよう。', { label: 'この対応に決める', effect: { savedOrder: order },
+            mistakes: [['product', '通帳を開いたのは予定の最終日。もう連絡していい日かな？']] }),
+        press('inquire', '控えを添えて問い合わせる', [`翌日の${first}日目になったよ。${order} はまだ判定待ち。注文と条件の控えは保存済み。`],
+          { effect: { inquiry: order } }),
+      ], ['期限内と期限を過ぎた後で、できることを分けよう。', '予定の最後の日と、通帳を開いた日を比べよう。番号の末尾にも注意してね。',
+        '予定の最終日に1を足そう。それまでは同じ番号の控えを残し、翌日も判定待ちなら連絡しよう。'],
+      `${day}日目は控えを保存して待ったね。${first}日目も判定待ちだったから、${order} の控えを送れたよ。`);
+  }
+  const today = day + 2;
+  return exercise('points', [2, 3], `${shop}の三つの注文`, 'ミナの通帳に注文が3件あるよ。承認の遅れを調べてもらうのはどれかな？',
+    [`今日は${today}日目。予定を過ぎても判定待ちなら、予定の翌日から問い合わせできるよ。`], [
+      enter('day', '最初に問い合わせられる日（何日目）', first, '予定の最終日はまだ待つよ。その次の日を数えよう。',
+        { details: [`まず、承認予定が${day}日目までの注文で考えよう。`] }),
+      choose('evidence', '問い合わせに添える注文と案件条件', order, [
+        choice('other', `${other}　${today}日目まで ／ 判定待ち`),
+        choice(order, `${order}　${day}日目まで ／ 判定待ち`),
+        choice('product', `${order.slice(0, 2)}512　${day}日目まで ／ 承認済み`)],
+        '今日の日付、承認予定の最終日、通帳の状態を見比べよう。',
+        { label: 'この注文の控えを保存', details: ['注文番号 ／ 承認予定 ／ 通帳の状態'], effect: { savedOrder: order },
+          mistakes: [['other', '今日が予定の最後の日。まだ待つ期間に入っているよ。'], ['product', '予定日は過ぎたけれど、もう承認されているよ。']] }),
+      press('inquire', '控えを添えて問い合わせる', [`保存済み　案件条件と注文 ${order} ／ 理由　承認予定を過ぎても判定待ち`],
+        { effect: { inquiry: order } }),
+    ], ['予定を過ぎていて、今も待っている注文を探そう。', '「まで」の日と今日の日付を比べて、通帳の状態も見よう。',
+      '予定の最後の日に1を足そう。今日はもうその日を迎えていて、まだ判定待ちの注文の控えを送ろう。'],
+    `${order} は${first}日目から連絡できるよ。控えを添えて送れたね。返事と承認の結果はこれからだよ。`);
+}
+
+function shopping(i, beforeDue = false) {
   const [a, b, c] = [
     [[500, 120], [780, 650], [640, 290]], [[850, 630], [620, 140], [720, 490]], [[690, 440], [900, 760], [530, 80]],
     [[760, 380], [980, 740], [610, 190]], [[800, 550], [670, 170], [970, 800]], [[720, 160], [890, 630], [610, 210]],
   ][i];
   const offers = [a, b, c].map(([reward, fee], k) => ({ id: 'ABC'[k], reward, fee, net: reward - fee }));
   const best = offers.reduce((x, y) => x.net > y.net ? x : y);
+  // In the reviews A, B, C win in sequence. Reverse their starting order so
+  // the regular rotation does not put every winner in the same slot.
+  const offerChoices = offers.map(o => choice(o.id, `案件${o.id}`));
+  if (i < 3) offerChoices.reverse();
   const [goods, coupon, shipping] = [
     [2900, 300, 200], [2700, 400, 150], [3500, 200, 450],
     [3200, 350, 250], [3800, 150, 300], [3000, 450, 180],
@@ -219,7 +264,7 @@ function shopping(i) {
   return [
     exercise('points', [0], `${shop}の三つの案件`, '同じ品を買うよ。追加で払う分を引いて、一番多く残る案件を探そう。',
       ['ここでは1Pを1円分として比べるよ。', ...offers.map(o => `${o.id}　${o.reward}P ／ 追加 ${yen(o.fee)}`)], [
-        choose('offer', '使う案件', best.id, offers.map(o => choice(o.id, `案件${o.id}`)), 'ポイントが高くても、追加で払う額が大きいと手元に残る分は減るよ。'),
+        choose('offer', '使う案件', best.id, offerChoices, 'ポイントが高くても、追加で払う額が大きいと手元に残る分は減るよ。'),
         enter('netValue', '選んだ案件で残る額（円分）', best.net, '選んだ案件だけを見て、もらえるポイントから追加費用を一度引こう。',
           { details: [`選んだ案件　${best.id}`], mistakes: [[best.reward, 'それはもらえるポイントだね。追加で払う分も考えよう。']] }),
       ], ['同じ買い物でいくら残るかを比べよう。', '案件ごとに、ポイントと右の追加費用を一組で見よう。',
@@ -237,25 +282,17 @@ function shopping(i) {
       [`条件　${shop}の案件に参加し、その案件のリンクから店に入ること。`, '最初の記録　未参加 ／ お店を直接開いた ／ 注文前'], [
         choose('participated', '参加する案件', shop, [choice(shop, shop), choice('other', '靴屋'), choice('skip', '参加せず注文へ')],
           'ポイントを受け取るには、買い物をする店の案件への参加が必要だよ。', { label: '参加を記録する', effect: { joinedShop: shop } }),
-        choose('via', '店への入口', 'offer', [choice('direct', 'お店のブックマーク'), choice('offer', `参加した案件の「${shop}へ」`), choice('ad', '広告メールのリンク')],
+        choose('via', '店への入口', 'offer', [choice('direct', `お気に入りの「${shop}へ」`), choice('ad', `広告メールの「${shop}へ」`), choice('offer', `参加した案件の「${shop}へ」`)],
           '同じ店でも、どの入口から来たかの記録が変わるよ。', { label: 'お店を開く', details: [`${shop}の案件に参加済み`], effect: { viaOffer: shop } }),
       ], ['注文の前に、参加とお店への道を確かめよう。', '案件の条件に書かれた店名と、入口の種類を見よう。',
         '買い物かごと同じ店の案件に参加し、その案件の中にある店へのリンクを開こう。'],
       `${shop}の案件に参加し、そこから店を開いたよ。これで対象額と経由の両方がそろったね。`),
-    exercise('points', [2, 3], `${shop}で判定待ちの注文`, '判定が遅れたとき、最初に問い合わせられる日と、必要な控えを確かめよう。',
-      [`注文 ${order} ／ 承認予定は${day}日目まで。翌日から問い合わせ可能。`, `今日は${day + 2}日目。ポイント通帳は「判定待ち」。`], [
-        enter('day', '最初に問い合わせられる日（何日目）', day + 1, '予定日の間はまだ判定待ちだよ。最初に連絡できる日を数えよう。'),
-        choose('evidence', '保存する控え', order, [choice('other', '案件条件と注文 M-512'), choice(order, `案件条件と注文 ${order}`), choice('product', '商品の紹介ページ')],
-          '注文番号が合っていて、どんな条件で買ったかも分かるものを残そう。', { label: '控えを保存する', effect: { savedOrder: order } }),
-        press('inquire', '控えを添えて問い合わせる', [`保存済み　案件条件と注文 ${order}`], { effect: { inquiry: order } }),
-      ], ['連絡できる時期と、買ったことが伝わる証拠を調べよう。', '「まで」の日と、控えの注文番号に注目しよう。',
-        '予定の最終日に1を足そう。番号が合う注文と案件条件を一緒に保存し、問い合わせに添えよう。'],
-      `${day + 1}日目から問い合わせできるよ。${order} の控えと条件を送ったね。返信や承認はまだこれからだよ。`),
+    inquiry(shop, order, day, beforeDue),
     exercise('points', [4], `${shop}で使えるギフト`, '使う日まで有効なギフトのうち、金額が一番高いものを受け取ろう。',
       [`どれも400Pで交換。受け取ってから${plan}日後に使うよ。`, ...tickets.map(t => `${t.name}券　${yen(t.amount)}分 ／ 受取後${t.days}日間`)], [
-        choose('target', '交換するギフト', ticket.name, tickets.map(t => choice(t.name, t.name + '券')), '期限が先に切れる券を外してから、使える額を比べよう。',
+        choose('target', '交換するギフト', ticket.name, [ticket, ...tickets.filter(t => t !== ticket)].map(t => choice(t.name, t.name + '券')), '期限が先に切れる券を外してから、使える額を比べよう。',
           { label: '交換を申し込む', effect: { ticket: ticket.name } }),
-        choose('receipt', '確認する明細', ticket.name, [choice('request', `${ticket.name}券　申請済み`), choice(ticket.name, `${ticket.name}券　受取済み`), choice('other', '旧ギフト　受取済み')],
+        choose('receipt', '確認する明細', ticket.name, [choice('request', `${ticket.name}券　申請済み`), choice('other', '旧ギフト　受取済み'), choice(ticket.name, `${ticket.name}券　受取済み`)],
           '申請だけでは手元に届いたか分からないよ。今回と同じ券の状態を見よう。', { label: '明細を開く', details: [`交換先　${ticket.name}券 ／ 新しい明細が届いたよ。`], effect: { receivedTicket: ticket.name } }),
       ], ['実際に買い物をする日に使えるか考えよう。', '使う日と各券の期限、交換後は明細の券名と状態を見よう。',
         '期限が短すぎる券を外し、残りで一番高い券を申し込もう。その券の受取済みの明細を開こう。'],

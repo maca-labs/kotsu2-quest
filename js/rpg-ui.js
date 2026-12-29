@@ -239,6 +239,7 @@ export function renderRpgEquipment({document:doc,state,onEquip,onMemo}){
   const commands=node('div','','rpg-gear-commands');
   commands.append(button(equipped?'装備中':'この装備を身につける',()=>onEquip?.(id),{primary:!equipped,disabled:equipped||view.battle?.status==='active'}));
   if(id==='tide-compass'&&onMemo)commands.append(button('注文前・建玉・決済後を見比べる',()=>onMemo(id)));
+  if(id==='insight-loupe'&&onMemo)commands.append(button('ルーペで案件や交換先を比べる',()=>onMemo(id)));
   card.append(copy,commands);list.append(card);
  }
  root.append(list,node('p','買っただけでは強さは変わりません。身につけた装備の効果が、上の合計に反映されます。','rpg-small'),node('p','装備は旅の戦闘を助けます。スマホの確認や章の試練は、自分で一つずつ進めます。','rpg-small'));return root;

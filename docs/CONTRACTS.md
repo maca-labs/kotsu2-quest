@@ -172,3 +172,9 @@ LD-01の本人報告も保存済みのNPC会話の reportFor を読む。村長�
 - schemaVersion、contentVersion、保存キー、報酬・本編工程IDは維持。STEP の recordKey と NPC の reportFor、reportKey を照合する。reportFor が null なら道案内。項目のない旧履歴だけ町・番号の従来判定を使う。
 - REVIEW_ACTION、REVIEW、BOSS で challengeVersion がない場合は従来定義を再生。正整数では挑戦番号で教材と候補順を固定する。RESTART_REVIEW ごとに次の番号へ進み、対象の入力と選択だけを消す。hintLevel は0〜3で、最大段階を確認記録に保存。空の objectiveEvidence は技能加算なし。
 - ポイ活の判断課題は js/points-challenge.js、資金の比較は js/money-challenge.js。decision の設問は金融処理を起こさない。章ボスは選択経路を固定し、復習とともに独立した状態を使用する。本編の台帳・時計・XPは動かさない。手帳の助言は端末内の既存 formDrafts に保存し、誤入力そのものは助言に複製しない。
+
+## 第1章の判断と履歴
+
+- 第1章の通常画面のうち、js/shop-practice.js に定義した19工程で STEP に shoppingVersion = 1 と選択値または入力値を渡す。画面と再生処理が同じ checkShopping を使う。値のない旧STEPは従来どおりに再生する。参加リンクの選択は文字列 offer で照合し、経由の記録には従来どおり真偽値を使う。
+- 選びかけの内容は formDrafts の shop:工程ID、つまずきは既存の retry:依頼ID に置く。確定前の試算は台帳も進捗も変更しない。第1章77工程、XP、保存キー、スキーマ、試練と復習の解答・記録IDは維持。
+- 復習と章ボスの候補は null や未選択の状態から始める。ヒントの記録は従来の3段階。ガイド付きの本編での選択は独力での復習として数えない。

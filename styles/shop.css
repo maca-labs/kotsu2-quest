@@ -1,0 +1,40 @@
+/* Haru's shop, reading and trying an offer */
+.shop-decision,.shop-notebook{display:grid;gap:10px;min-width:0}
+.shop-decision>*{min-width:0;margin-block:0}
+.shop-clue,.shop-response,.shop-preview{border:1px solid #88b4a5;border-radius:9px;color:#183c36;background:#edf8ef;padding:10px 12px;line-height:1.55;font-size:15px}
+.shop-clue strong{color:#155746}
+.shop-clue b{color:#783910}
+.shop-clue p,.shop-response p{margin:4px 0 0;color:inherit;font:inherit}
+.shop-options{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.shop-options button.shop-option{position:relative;margin:0;min-height:50px;height:auto;max-width:100%;width:100%;white-space:normal;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:center;text-align:left;line-height:1.45;font-size:15px;padding:9px 10px 9px 36px;background:#fffef5;color:#193e3c;border:2px solid #a6c7be;border-radius:9px;box-shadow:0 2px #a6c7be;text-shadow:none}
+.shop-options button.shop-option::before{position:absolute;left:10px;top:calc(50% - 9px);width:18px;height:18px;box-sizing:border-box;border:2px solid #468073;border-radius:50%;content:'';background:white}
+.shop-options button.shop-option[aria-pressed=true]{border-color:#0d7961;background:#d3f6e1;color:#0f4534;box-shadow:0 2px #0d7961}
+.shop-options button.shop-option[aria-pressed=true]::before{background:#087056;box-shadow:inset 0 0 0 3px white}
+.shop-options button.shop-option small{color:#3b5857;font-size:14px;line-height:1.4}
+.shop-options input{box-sizing:border-box;width:100%;min-width:0;font-size:17px}
+.shop-response:not([hidden]){display:flex;align-items:flex-start;gap:7px;font-weight:600;background:#fff2d1;border-color:#d89645;color:#683407}
+.shop-response .portrait{width:36px;height:36px;flex:none}
+.shop-preview:not([hidden]){display:block;font-weight:bold}
+.shop-decision [hidden]{display:none!important}
+.shop-notebook summary,.shop-hint summary,.previous-seal summary{cursor:pointer;min-height:44px;padding:10px 4px;line-height:1.5;font-weight:700}
+.shop-notebook details{border-bottom:1px solid #839c96}
+.shop-notebook .comparison{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:8px}
+.shop-notebook .comparison select{width:100%;min-width:0}
+.shop-notebook .shop-clue .details p{color:#143d37}
+.shop-hint summary{color:#205b55}
+.trail-case .shop-options{margin:10px 0 14px}
+.trail-case .previous-seal{padding-block:0}
+@media(max-width:760px){
+ .phone-body:has(.shop-decision) .current-operation{scroll-margin-top:6px}
+ .phone-body .shop-decision{margin-block:6px;padding:6px;gap:8px}
+ .shop-options button.shop-option{padding-block:7px}
+ .shop-clue{padding:8px 10px}
+}
+.phone-body .current-operation.shop-goal{display:block;padding:0;border:0;background:transparent}
+.shop-duel{display:flex;align-items:center;gap:10px;border-radius:8px;background:#19393a;color:#fff8d9;padding:6px;margin:0 0 8px;outline:1px solid #eab968;outline-offset:-3px}
+.shop-duel canvas{flex:none;width:39%;max-width:140px;height:auto;image-rendering:pixelated}
+.shop-duel b,.shop-duel span,.shop-duel small{display:inline;line-height:1.4;font-size:14px;color:#fff7dd}
+.shop-duel span{color:#ffd567;letter-spacing:2px}
+.shop-duel .shop-count{font-size:13px;letter-spacing:0;color:#fff9ce;font-variant-numeric:tabular-nums}
+.phone-body .shop-goal h2{margin:0 4px;font-size:17px;line-height:1.45}
+.shop-decision .shop-option:focus-visible,.trail-case .shop-option:focus-visible{outline:3px solid #f1a034;outline-offset:1px}

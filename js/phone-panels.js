@@ -358,12 +358,14 @@ export function renderPhonePanel({document:doc,state,step,quest,recordKey=state.
  }else if(step.appId==='fx'){
   const selection=getFxSelectionSummary(state,step);if(selection){const current=box(selection.title);for(const item of selection.rows)current.append(row(item.label,item.value));body.append(current);for(const explanation of selection.cards)body.append(box(explanation.title,explanation.text));}else{const position=scenario?.data?.position,fill=scenario?.data?.fills?.at(-1),pairName=pair=>({USDJPY:'USD/JPY 米ドル/円',EURJPY:'EUR/JPY ユーロ/円'}[pair]??pair);body.append(box('いまの建玉',position?`${pairName(position.pair)} · ${position.side==='buy'?'買い':'売り'} · ${fmt(position.baseQuantity)}通貨 · 開始${fmt(position.entryPrice)}円`:'未決済の建玉は0件です。'));if(fill)body.append(box('直前に成立した記録',`${fill.kind==='new'?'新規':'決済'}${fill.side==='buy'?'買い':'売り'} · ${fmt(fill.baseQuantity)}通貨 · ${fmt(fill.price??fill.entryPrice)}円`));}body.append(box('数量の単位','この教材では1 lot = 1,000通貨。買い・売り、新規・決済は別の操作です。'),ledger());
  }else if(step.appId==='browser'||step.appId==='points'){
-  if(quest?.id==='PO-02'){for(const offer of comparisonPanels.shoppingOffers)body.append(box(`${offer.name} · ${offer.points} P`,`追加費用${offer.additionalCost.toLocaleString('ja-JP')}円 / ${offer.description}`));}
-  else if(quest?.id==='PO-03'){const goods=box('日用品セット');goods.append(pixel('goods'),row('洗剤','900円'),row('ティッシュ','600円'),row('石けん大','500円'),row('送料','0円'));body.append(goods);}
+  if(/^PO-0[2-6]$/.test(quest?.id)){
+   if(step.id==='P048')body.append(box('注文メール','注文番号 PQ-001 ／ 0日目 ／ 支払い2,000円'));
+   else if(step.id==='P033'||step.id==='P034')body.append(pixel('goods'));
+  }
   else body.append(box('練習ブラウザー','kotsukotsu.example.invalid / ゲーム内だけの架空サービス'),box('会員プロフィール',`${practiceProfile.name} / ${practiceProfile.email}`));
   if(step.id==='P008'){body.append(actionButton('この架空サービスの利用条件を開く'));handlesAction=true;}
   if(step.id==='P009')body.append(box('コツコツモール — 練習の利用条件','このサービスはゲームの中だけの教材です。架空の成人プロフィールと練習パスワードを使います。登録しただけでポイントは増えません。案件ごとの条件を確認し、買った記録と受取まで確かめます。実際の注文や支払いは行いません。'));
-  if(quest?.id==='PO-01'&&getPhoneGuideView(state,quest,step)?.pasted)body.append(box('確認コードの欄へ写した内容',String(state.phoneState?.formDrafts?.['PO-01']?.registrationCode??'')));if(quest?.id!=='PO-01')body.append(ledger());
+  if(quest?.id==='PO-01'&&getPhoneGuideView(state,quest,step)?.pasted)body.append(box('確認コードの欄へ写した内容',String(state.phoneState?.formDrafts?.['PO-01']?.registrationCode??'')));if(!quest?.id?.startsWith('PO-')||['P053','P056','P067','P068','P076'].includes(step.id))body.append(ledger());
  }else if(step.appId==='gift'||step.appId==='exchange'){
   body.append(box('交換先を見比べる','最低交換数・単位・手数料・有効期限・使う予定を確認します。'),ledger());
  }else if(step.appId==='memo'){

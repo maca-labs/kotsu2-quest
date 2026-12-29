@@ -1,3 +1,5 @@
+import {shoppingCard,shopStep,orderTotals} from './shop-practice.js';
+import {shopPanel,giftPreview} from './shop-ui.js';
 import {getRpgView,getBattleStats,getAvailableEncounters,getFieldEncounter} from './rpg.js';
 import {mountBattleTurn} from './battle-effects.js';
 import {getExpeditionWalkGuide,getRpgMap,getRpgSpawn,getWorldWalkStep,stepRpgMap,renderRpgMap,nearbyRpgFeature,drawTownTravelFeatures,getTownTravelFeatures,isDesert,getTerrainLabel} from './rpg-world.js';
@@ -37,7 +39,7 @@ import {renderPhonePanel,phoneFieldLabels} from './phone-panels.js';
 import {scenarioForStep,scenarioSummary} from './finance.js';
 import {SaveStore,downloadText} from './storage.js';
 import {drawCharacterPortrait,townNpcName} from './character-art.js';
-import {renderWorld,drawEquipment,drawBoss,move,mapTile} from './world.js';
+import {renderWorld,drawEquipment,drawBoss,drawEncounter,move,mapTile} from './world.js';
 
 const app=document.querySelector('#app'),modal=document.querySelector('#modal');
 let worldControls=null,operationGuide=null,encounterIntro=null,combatArmTimer=null,battleAnimation=null;
@@ -75,7 +77,7 @@ document.addEventListener('click',event=>{
   tapGuard.at=now;event.stopImmediatePropagation();event.preventDefault();return;
  }
  tapOrigin=point;
- if(event.target.closest('dialog button')&&ui.view==='world')tapGuard=point;
+ if(event.target.closest('.shop-option')||(event.target.closest('dialog button')&&ui.view==='world'))tapGuard=point;
  setTimeout(()=>{if(tapOrigin===point)tapOrigin=null;},0);
 },true);
 let ui={room:null,view:'home',avatar:0,divert:null,hint:0,error:'',bossId:null,reviewId:null,inputs:{},mailId:null,tab:'points',extensionPreviewVenue:null,reviewApp:null};
@@ -119,7 +121,7 @@ function portrait(identity='hero', avatar=state.avatar){
  return canvas;
 }
 function equipmentCanvas(id){const c=h('canvas',{width:64,height:64,class:'equipment-canvas','aria-label':equipmentById[id]?.name??'装備',role:'img'});drawEquipment(c,id);return c;}
-function rewardDialog(id){const e=equipmentById[id];if(!e)return;const ch=chapters.find(x=>x.equipment?.id===id);ui.rewardId=id;const c=equipmentCanvas(id);showDialog('宝箱が開いた！',[h('div',{class:'reward-show'},c,h('h3',{},e.name),p(e.description),p(ch?`${ch.npcName??'町の人'}「助かったよ。これは感謝のしるし！」`:'六つの町に、約束の光がともった。'),small('受け取った装備は保存されています。「旅の準備」の「そうび」で持ち替えられます。'))],[...(id==='traveler-notebook'?[btn('ミナと別の手紙で練習する',()=>{modal.close();startReview(questById['PR-01']);},'wide')]:[]),...(id==='tide-compass'?[btn('注文前・建玉・決済後を見比べる',compassMemo,'wide')]:[]),btn('装備を受け取る',()=>{modal.close();tone('reward');if(id==='traveler-notebook'&&ui.view==='world'){ui.room=null;render();window.scrollTo(0,0);}},'gold wide')]);}
+function rewardDialog(id){const e=equipmentById[id];if(!e)return;const ch=chapters.find(x=>x.equipment?.id===id);ui.rewardId=id;const c=equipmentCanvas(id);showDialog('宝箱が開いた！',[h('div',{class:'reward-show'},c,h('h3',{},e.name),p(e.description),p(ch?`${ch.npcName??'町の人'}「助かったよ。これは感謝のしるし！」`:'六つの町に、約束の光がともった。'),small('受け取った装備は保存されています。「旅の準備」の「そうび」で持ち替えられます。'))],[...(id==='traveler-notebook'?[btn('ミナと別の手紙で練習する',()=>{modal.close();startReview(questById['PR-01']);},'wide')]:[]),...(id==='insight-loupe'?[btn('ルーペで案件や交換先を比べる',()=>comparisonDialog('all'),'wide'),btn('ハルと別の条件で復習する',()=>{modal.close();startReview(questById['PO-02']);},'wide')]:[]),...(id==='tide-compass'?[btn('注文前・建玉・決済後を見比べる',compassMemo,'wide')]:[]),btn('装備を受け取る',()=>{modal.close();tone('reward');if(id==='traveler-notebook'&&ui.view==='world'){ui.room=null;render();window.scrollTo(0,0);}},'gold wide')]);}
 function currentChapter(){return chapterById[state.currentChapter]??chapters[0];}
 function chapterLabel(c){return c.id==='CH-0'?'序章':`第${c.id.slice(3)}章`;}
 function revivalPending(){const b=state.rpg?.battle,last=state.rpg?.eventLog?.at(-1);return b?.kind==='field'&&b.status==='lost'&&state.currentChapter==='CH-0'&&state.rpg.location.mapId==='town:CH-0'&&last?.kind==='battle-action'&&last.status==='lost';}
@@ -205,7 +207,7 @@ function acceptDialog(q){
  const qs=questState(state,q.id),brief=questBrief(q),records=h('details',{},h('summary',{},'操作の数と報酬を見る'),p(q.stepIds.length+'工程。初めての工程2 XP。'+(q.extra?'追加課題は工程のXPだけを得られます。':'依頼達成40 XP。'+(q.timedChallenge?.enabled!==false?'任意の時間チャレンジは達成10 XP。':''))));
  showDialog(q.title,[renderSpeakerIdentity({document,name:brief.client,role:'依頼人 · お願いの内容',portrait:portrait(brief.client)}),p(brief.summary),p('今回の作戦：'+brief.goal),records,qs?p('途中の入力と受注した時刻から再開します。'):null,p('時間チャレンジは受注から練習の終了まで。審査や配送はゲーム内の時間送りです。期限を過ぎても装備と基本XPはもらえます。','small-note'),q.id==='HY-EXIT'&&state.selectedRoute==='journey'?p('今回は運用を見送ったので、売ったり預けた分を戻したりする作業はありません。ハイリキにあるコインを、自分の練習財布で受け取ろう。'):q.chapterId==='CH-6'?p('ラボの元手はそれぞれ別です。ほかの残高と足し合わせません。'):null],qs?[btn('つづきから',()=>startQuest(q,false),'primary'),btn('閉じる',()=>modal.close())]:[btn('自分のペースで受ける',()=>startQuest(q,false),'primary'),...(q.timedChallenge?.enabled!==false&&!q.extra&&state.settings.timeBonus?[btn('任意の'+state.settings.durationHours+'時間チャレンジ',()=>startQuest(q,true),'gold')]:[]),btn('閉じる',()=>modal.close())]);
 }
-function startQuest(q,timed){if(!ensureStarted())return;if((state.currentChapter!==q.chapterId||!questState(state,q.id))&&!act({type:'CHAPTER',id:q.chapterId},{render:false}))return;if(act({type:'ACCEPT',id:q.id,timed},{render:false})){modal.close();ui.divert=null;if(entryEncounter()){ui.room=null;ui.view='world';render();window.scrollTo(0,0);showDialog('依頼を手帳に記した',[p(questBrief(q).client+'のお願いを受けました。南門から村を出て、'+caveName(q.chapterId)+'へ向かおう。'),p('奥の門番に会って戦うと、練習スマホの作業が始まります。負けても入力や依頼はなくなりません。')],[btn('出発のミッションを見る',()=>modal.close(),'primary wide')]);}else openQuestPhone(q);}}
+function startQuest(q,timed){if(!ensureStarted())return;if((state.currentChapter!==q.chapterId||!questState(state,q.id))&&!act({type:'CHAPTER',id:q.chapterId},{render:false}))return;if(act({type:'ACCEPT',id:q.id,timed},{render:false})){modal.close();ui.divert=null;if(entryEncounter()){ui.room=null;ui.view='world';render();window.scrollTo(0,0);showDialog('依頼を手帳に記した',[p(questBrief(q).client+'のお願いを受けました。南門から村を出て、'+caveName(q.chapterId)+'へ向かおう。'),p('奥の門番に会って戦うと、練習スマホの作業が始まります。負けても入力や依頼はなくなりません。')],[btn('町の地図で南門を探す',()=>modal.close(),'primary wide')]);}else openQuestPhone(q);}}
 function worldCanvas(){const layout=getTownLayout(state.currentChapter),canvas=h('canvas',{width:400,height:288,class:'world-canvas',role:'img','aria-label':`${currentChapter().title}の地図。${layout.description}家の扉を押しても入れます。`,onClick:event=>{const r=canvas.getBoundingClientRect(),x=(event.clientX-r.left)*400/r.width/16,y=(event.clientY-r.top)*288/r.height/16,building=layout.buildings.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);if(building){if(building.id==='shop')openShop();else enterRoom(building.id);return;}const index=layout.npcs.findIndex(([nx,ny])=>Math.abs(nx+.5-x)<1.4&&Math.abs(ny-y)<1.8);if(index>=0)talk(index);}});drawTownWalkGuide(canvas,visualState(),storyGuide(),!ui.guideOff);return canvas;}
 function controlPanel(){worldControls=renderWorldControls({document,getGuide:walkGuide,talkLabel:ui.room?.id==='client'&&roomRecord()?.completed&&!reportedToClient(state,questById[ui.room.questId],ui.room.recordKey)?'報告':ui.room?'話す':undefined,onMove:walk,onTalk:nearbyTalk,canMove:()=>!modal.open&&ui.view==='world'&&store.writable&&!store.rawCorrupt});return worldControls.element;}
 function guideAction(guide){const a=guide.action;if(!a)return;switch(a.type){case 'hlp-review':startReview(questById['HY-HLP']);break;case 'expedition':travelArea('world');break;case 'meet':meetGate();break;case 'house':enterRoom(a.id,guide.questId??a.questId,guide.recordKey??a.recordKey);break;case 'resume':resumeFromChapter(a.id);break;case 'chapter':enterChapter(chapterById[a.id]);break;case 'boss':ui.bossId=a.id;nav('boss');break;case 'quest':offerQuest(questById[a.id]);break;default:talk(a.index??0);}}
@@ -325,6 +327,13 @@ function scrollToTransferCard(card,through=null){
  anchor.scrollIntoView({block:'start',behavior:'instant'});return true;
 }
 function orientPhone(target='guide',focus=false){if(!matchMedia('(max-width:760px)').matches)return;
+ const decision=document.querySelector('#phone-body .shop-decision');
+ if(decision){
+  if(focus)decision.querySelector('input')?.focus({preventScroll:true});
+  const anchor=decision.closest('.phone-body').querySelector('.current-operation');
+  (anchor?.offsetHeight?anchor:decision).scrollIntoView({block:'start',behavior:'instant'});
+  return;
+ }
  const handoff=document.querySelector('#phone-body .hlp-next, #phone-body .lab-next');
  if(handoff){handoff.scrollIntoView({block:'start',behavior:'instant'});return;}
  const receipt=document.querySelector('#phone-body .action-group .market-slip');
@@ -344,12 +353,17 @@ function orientPhone(target='guide',focus=false){if(!matchMedia('(max-width:760p
 function returnToTown(step){if(step?.id==='PR-01-012'){ui.room=null;if(act({type:'STEP',id:step.id,value:step.value},{render:false})){travelArea('town:'+state.currentChapter);window.scrollTo(0,0);}}else nav('world');}
 function runStep(step,value){
  ui.extensionPreviewVenue=null;const q=questById[step.questId],before=getAdventure(state,q,step);
- if(act({type:'STEP',id:step.id,value:value??step.value})){ui.divert=null;const after=getAdventure(state,q,activeStep(state));
+ if(act({type:'STEP',id:step.id,value:value??step.value,...(shoppingCard(step)?{shoppingVersion:1}:{})})){ui.divert=null;const after=getAdventure(state,q,activeStep(state));
   const inlineTradeReaction=['HY-SPOT','HY-HLP','HY-STAKE','HY-PERP','HY-EXIT','LV-01','LD-01'].includes(q.id) && matchMedia('(max-width:760px)').matches;
   if(['TC-02','CR-03','HY-EXIT'].includes(q.id) && after.latestReaction.currentStatus && after.latestReaction.text!==before.latestReaction.text){
    clearTimeout(ui.toastTimer);const oldToast=document.querySelector('#toast');oldToast.classList.remove('show');oldToast.textContent='';
   }
-  if(after?.latestReaction.id!==before?.latestReaction.id){if(!inlineTradeReaction&&activeStep(state)){const dock=document.querySelector('.step-response');if(dock)dock.textContent=(after.enemy.hp<before.enemy.hp?'守りがほどけた！ ':'手がかり発見！ ')+after.latestReaction.speaker+'「'+after.latestReaction.text+'」';}document.querySelector('.adventure-scene')?.classList.add('milestone-flash');}const next=activeStep(state);const encounter=automaticEncounter();if(next&&encounter&&state.rpg?.location?.mapId?.startsWith('cave:')){beginEncounter(encounter);return;}orientPhone(step.type==='focus'&&next?.type==='input'?'action':'guide',step.type==='focus'&&next?.type==='input');}
+  if(after?.latestReaction.id!==before?.latestReaction.id){if(!inlineTradeReaction&&activeStep(state)){const dock=document.querySelector('.step-response');if(dock)dock.textContent=(after.enemy.hp<before.enemy.hp?'守りがほどけた！ ':'手がかり発見！ ')+after.latestReaction.speaker+'「'+after.latestReaction.text+'」';}document.querySelector('.adventure-scene')?.classList.add('milestone-flash');}const reaction=shoppingCard(step)?.success;
+  if(reaction){
+   const dock=document.querySelector('.step-response');
+   if(dock)dock.textContent=(after.enemy.hp<before.enemy.hp?'守りが1つほどけた！　':'◆ ')+reaction;
+  }
+  const next=activeStep(state);const encounter=automaticEncounter();if(next&&encounter&&state.rpg?.location?.mapId?.startsWith('cave:')){beginEncounter(encounter);return;}orientPhone(step.type==='focus'&&next?.type==='input'?'action':'guide',step.type==='focus'&&next?.type==='input');}
  else showRecoveryReaction(step,ui.error);
 }
 function showRecoveryReaction(step,message){
@@ -386,6 +400,8 @@ function marketSlip(questId,stepId=null){
 }
 function clearPracticeError(field,alert){
  if(alert&&!alert.hidden){alert.hidden=true;field.removeAttribute('aria-invalid');}
+ const error=document.getElementById?.('action-error');
+ if(error&&!error.hidden){ui.error='';error.hidden=true;error.textContent='';}
 }
 function checkPracticeField(step,value,field,alert,help){
  if(!alert)return true;
@@ -456,6 +472,23 @@ function renderAction(step,callback,namespace='step',receipt=null){
   callback(step.manualTrial&&numeric?yenInput(String(value).normalize('NFKC').replace(/^−/,'-')):value);
  });
  group.append(form);
+ }else if(step.type==='select'&&step.manualTrial&&/^(?:RV-PO-|CH-1-)/.test(step.id)){
+  const draft='selection:'+step.id;
+  let selected=state.phoneState.formDrafts[draft]??'';
+  const options=h('div',{class:'shop-options',role:'group','aria-label':step.fieldLabel});
+  const confirm=btn(step.label??'決める',()=>{if(selected)callback(selected);},'primary wide',{'data-guide-submit':'true',disabled:!selected});
+  for(const item of step.choices){
+   const value=String(item.value);
+   options.append(btn(item.label,e=>{
+    clearPracticeError(e.target);
+    selected=value;
+    state.phoneState.formDrafts[draft]=value;saveQuiet();
+    for(const row of options.children)row.setAttribute('aria-pressed',String(row.dataset.choice===value));
+    confirm.disabled=false;
+    if(confirm.getBoundingClientRect().bottom>window.innerHeight)confirm.scrollIntoView({block:'nearest'});
+   },'shop-option',{'data-choice':value,'aria-pressed':selected===value}));
+  }
+  group.append(h('strong',{},step.fieldLabel),options,confirm);
  }else if(step.type==='select'){
  if(namespace==='step'){const data=practiceData(step);if(data)group.append(data);}const label=step.fieldLabel??phoneFieldLabels[step.field]??humanFieldLabel(step.field)??'選択する内容';group.append(h('label',{class:'field-label',for:`select-${step.id}`},label));const choiceError=(marketLesson||transferLesson||cryptoTrial)?h('p',{class:'practice-field-error',id:'error-'+step.id,role:'alert',hidden:true}):null;
  if(choiceError)group.append(choiceError);
@@ -492,13 +525,13 @@ function renderAction(step,callback,namespace='step',receipt=null){
 function phoneNavigationForStep(step){return step?.navigationAction??(['P049','BK-01-010'].includes(step?.id)?'switcher':null);}
 function phoneAppForStep(step){if(step?.extension&&step.phoneEffect==='mail')return 'home';return step?.displayAppId??(/スマホホーム/.test(step?.screenTitle??'')?'home':getPhoneSurfaceAppId(step));}
 function demoDialog(q){const video=h('video',{src:'./assets/phone-copy-demo.webm',poster:'./assets/phone-copy-demo-poster.png',controls:'',playsinline:'',preload:'metadata',class:'lesson-video','aria-label':'序章の実画面。メールの合言葉をコピーしメモへ貼り付けるお手本'});const play=btn('お手本を再生',()=>{if(video.paused){video.play().catch(()=>toast('画面内の再生ボタンから再生できます。'));play.textContent='一時停止';}else{video.pause();play.textContent='お手本を再生';}},'primary wide');video.addEventListener('ended',()=>{play.textContent='もう一度見る';});showDialog('動きを見てみよう',[p('序章の実画面のお手本です。メールでコピーし、元のアプリへ戻り、指定の欄へ貼り付けます。今の用事の言葉やコードは、自分のメールで確かめよう。'),video,play],[btn('説明に戻る',()=>{video.pause();narrationDialog(q);},'wide'),btn('自分でやってみる',()=>{video.pause();modal.close();orientPhone();},'gold wide')]);}
-function narrationDialog(q){const step=activeStep(state);if(!step||step.questId!==q.id)return;ui.narrationReturn=true;const guide=getLessonGuide({state,quest:q,step}),appId=phoneAppForStep(step),place={home:'練習スマホのホーム',mail:'ゲーム内メール',switcher:'最近使ったアプリの一覧'}[appId]??step.appTitle??names[appId]??'練習スマホ';showDialog('案内役のひとこと',[renderSpeakerIdentity({document,name:'案内役',role:guide.title,portrait:portrait('案内役')}),p(guide.story),h('h3',{},'これから練習すること'),p(guide.practice),h('div',{class:'narration-first'},small('最初に見る場所：'+place),p(guide.firstAction)),h('details',{class:'narration-sequence'},h('summary',{},'これからの順番を見る'),h('ol',{},guide.steps.map(t=>h('li',{},t))))],[btn('この作業をはじめる',()=>{modal.close();orientPhone(step.type==='input'?'action':'guide',step.type==='input');},'primary wide'),...(['PR-01','PO-01','DX-01'].includes(q.id)?[btn('お手本の動画を見る',()=>demoDialog(q),'wide')]:[]),btn('いったん町で相談する',()=>{modal.close();nav('world');},'wide')]);const start=modal.querySelector('.primary');const sequence=modal.querySelector('.narration-sequence');if(start&&sequence)sequence.before(start);const title=modal.querySelector('#modal-title');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});modal.scrollTop=0;}
+function narrationDialog(q){const step=shopStep(activeStep(state));if(!step||step.questId!==q.id)return;ui.narrationReturn=true;const guide=getLessonGuide({state,quest:q,step}),appId=phoneAppForStep(step),place={home:'練習スマホのホーム',mail:'ゲーム内メール',switcher:'最近使ったアプリの一覧'}[appId]??step.appTitle??names[appId]??'練習スマホ';showDialog('案内役のひとこと',[renderSpeakerIdentity({document,name:'案内役',role:guide.title,portrait:portrait('案内役')}),p(guide.story),h('h3',{},'これから練習すること'),p(guide.practice),h('div',{class:'narration-first'},small('最初に見る場所：'+place),p(guide.firstAction)),h('details',{class:'narration-sequence'},h('summary',{},'これからの順番を見る'),h('ol',{},guide.steps.map(t=>h('li',{},t))))],[btn('この作業をはじめる',()=>{modal.close();orientPhone(step.type==='input'?'action':'guide',step.type==='input');},'primary wide'),...(['PR-01','PO-01','DX-01'].includes(q.id)?[btn('お手本の動画を見る',()=>demoDialog(q),'wide')]:[]),btn('いったん町で相談する',()=>{modal.close();nav('world');},'wide')]);const start=modal.querySelector('.primary');const sequence=modal.querySelector('.narration-sequence');if(start&&sequence)sequence.before(start);const title=modal.querySelector('#modal-title');title?.setAttribute('tabindex','-1');title?.focus({preventScroll:true});modal.scrollTop=0;}
 function renderPhone(main){if(entryEncounter()){ui.view='world';renderWorldView(main);return;}
- const qs=state.questStates[state.activeQuestKey];if(!qs){nav('quests');return;}const q=questById[qs.questId],step=activeStep(state),a=getAdventure(state,q,step),brief=questBrief(q);
+ const qs=state.questStates[state.activeQuestKey];if(!qs){nav('quests');return;}const q=questById[qs.questId],step=shopStep(activeStep(state)),decision=shoppingCard(step),a=getAdventure(state,q,step),brief=questBrief(q);
  main.append(heading(q.title,brief.goal));const help=mode=>openHelp({state,quest:q,step,modal,mode});
  const appId=ui.divert??phoneAppForStep(step),navAction=phoneNavigationForStep(step);
  const phone=h('section',{class:'phone '+appId,'aria-label':'ゲーム内スマホ',style:'--app:'+(appColors[appId]??'#347360')},h('div',{class:'phone-status'},'9:41'),h('header',{class:'phone-app-head'},h('strong',{},(['home','mail','switcher'].includes(appId)?({home:'練習スマホ',mail:'ゲーム内メール',switcher:'最近使ったアプリ'}[appId]):q.id==='HY-EXIT'?phoneAppName(appId,q.id)??names[appId]:ui.divert?names[appId]:step?.appTitle??names[appId])??'練習スマホ'),small('ゲーム内の練習')));
- if(q.id==='FX-03'&&appId==='points')phone.append(h('div',{class:'addressbar'},'▣ コツコツモール / FX練習案件'));else if((appId==='browser'||appId==='points')&&!q.id.startsWith('FI-')&&!q.extension)phone.append(h('div',{class:'addressbar'},'▣ practice.example.invalid'),h('div',{class:'phone-tabs'},btn('コツコツモール',()=>{ui.tab='points';ui.divert='browser-tab';render();}),btn('まいにちストア',()=>{ui.tab='shop';ui.divert='browser-tab';render();})));
+ if(q.id==='FX-03'&&appId==='points')phone.append(h('div',{class:'addressbar'},'▣ コツコツモール / FX練習案件'));else if(!decision&&(appId==='browser'||appId==='points')&&!q.id.startsWith('FI-')&&!q.extension)phone.append(h('div',{class:'addressbar'},'▣ practice.example.invalid'),h('div',{class:'phone-tabs'},btn('コツコツモール',()=>{ui.tab='points';ui.divert='browser-tab';render();}),btn('まいにちストア',()=>{ui.tab='shop';ui.divert='browser-tab';render();})));
  const body=h('div',{class:'phone-body',id:'phone-body'});
 
  if(qs.completed && (['LD-01','LV-01','HY-STAKE','HY-PERP'].includes(q.id) || (q.id==='HY-EXIT' && ['stake','perp'].includes(qs.routeId))))body.append(labCompletion(q,qs));
@@ -506,14 +539,20 @@ function renderPhone(main){if(entryEncounter()){ui.view='world';renderWorldView(
  else if(qs.completed)body.append(h('div',{class:'complete-panel'},h('span',{class:'tag'},'依頼達成！'),h('h2',{},q.id==='TC-02'?'入金を確かめた！':brief.client+'の用事を終えた！'),p(q.id==='TC-02'?'明細をシノに届けよう。':a.latestReaction.text),questSlip(q.id),p('町に戻って、'+brief.client+'に結果を届けよう。'),btn('近道で町の人へ報告する',()=>{enterRoom('client',q.id,state.activeQuestKey);talkRoomClient();},'primary wide'),q.id==='DX-02'&&!questState(state,'FI-01')?.completed?btn('円の入金から、ハイリキへの旅を続ける',()=>offerQuest(questById['FI-01']),'gold wide'):null,walkBackButton(),btn('次の依頼を探す',()=>nav('quests'),'wide')));
  else if(ui.divert)renderDiverted(body,appId,step);
  else{
-  const guide=h('div',{class:'current-operation'},small('いま、すること'),h('h2',{},getFxOperationInstruction(step)));body.append(guide,h('div',{class:'step-response',role:'status'}),h('h3',{},step.id==='PR-01-012'?'町へ戻るボタン':step.screenTitle??names[appId]??q.title));const copyGuide=renderPhoneGuide({document,state,quest:q,step});if(copyGuide)body.append(copyGuide);const copyState=getPhoneGuideView(state,q,step);if(!q.extension&&copyState?.copyStepCompleted&&copyState.copyState==='not-copied'&&/貼り付け/.test(step.label??''))body.append(btn('今回のメールを見直してコピーする',()=>openTaskMail(q.id==='PR-01'?'intro-mail':'registration-mail'),'wide'));
+  const guide=h('div',{class:'current-operation'+(decision?' shop-goal':'')},decision?null:small('いま、すること'),h('h2',{},getFxOperationInstruction(step)));body.append(guide,h('div',{class:'step-response',role:'status'}),decision?'':h('h3',{},step.id==='PR-01-012'?'町へ戻るボタン':step.screenTitle??names[appId]??q.title));const copyGuide=!decision&&renderPhoneGuide({document,state,quest:q,step});if(copyGuide)body.append(copyGuide);const copyState=getPhoneGuideView(state,q,step);if(!q.extension&&copyState?.copyStepCompleted&&copyState.copyState==='not-copied'&&/貼り付け/.test(step.label??''))body.append(btn('今回のメールを見直してコピーする',()=>openTaskMail(q.id==='PR-01'?'intro-mail':'registration-mail'),'wide'));
   if(q.id==='LD-01'&&['LD-01-S015','LD-01-S022'].includes(step.id)){const event=deliveryMoment(state.financialScenarios['lending-lab'].data.status);if(event)body.append(event);}
   if(q.id==='FI-01'&&qs.index===0)body.append(card([h('h3',{},'次は、円を入れるところから'),p('ここから使う「こみち交換所」は、申込と本人確認を終えた設定の教材窓口です。口座づくりや売買の練習とは別の財布を使い、この円からハイリキまで運びます。'),!questState(state,'DX-02')?.completed?p('申込と本人確認は、町の「あかつき取引所」の依頼でも一つずつ練習できます。未受講の記録は未受講のままです。'):null]));
   if(step.panel&&typeof step.panel==='object')body.append(q.id.startsWith('FI-')?h('details',{class:'funding-plan'},h('summary',{},'依頼の資料・この区間の予定'),detailsBlock(step.panel)):detailsBlock(step.panel));if(q.id.startsWith('FI-'))body.append(h('details',{class:'funding-current'},h('summary',{},'すべての置き場所と残高'),scenarioBalances(q)));
-  const panel=q.extension?renderExtensionPanel({document,state,step,quest:q,onAction:v=>runStep(step,v),onAppNavigate:id=>id==='mail'?openTaskMail('domestic-registration'):phoneSwitch(id),previewVenue:ui.extensionPreviewVenue,onNavigate:v=>{ui.extensionPreviewVenue=v;render();}}):q.id.startsWith('FI-')?renderFundingPanel({document,state,step,quest:q,onAction:v=>runStep(step,v)}):renderPhonePanel({document,state,step,quest:q,onAction:v=>runStep(step,v),onNavigate:id=>phoneSwitch(id)});if(panel?.element)body.append(panel.element);
-  guide.append(btn('矢印の場所へ',()=>operationGuide?.scrollToTarget(),'operation-jump'));if(step.type==='wait')body.append(p('ゲーム内の時間を進めます。現実の時間で待つ必要はありません。'));
+  const panel=decision?shopPanel({h,btn,p,small,portrait,state,step,card:decision,submit:v=>runStep(step,v),save:saveQuiet}):q.extension?renderExtensionPanel({document,state,step,quest:q,onAction:v=>runStep(step,v),onAppNavigate:id=>id==='mail'?openTaskMail('domestic-registration'):phoneSwitch(id),previewVenue:ui.extensionPreviewVenue,onNavigate:v=>{ui.extensionPreviewVenue=v;render();}}):q.id.startsWith('FI-')?renderFundingPanel({document,state,step,quest:q,onAction:v=>runStep(step,v)}):renderPhonePanel({document,state,step,quest:q,onAction:v=>runStep(step,v),onNavigate:id=>phoneSwitch(id)});if(panel?.element)body.append(panel.element);
+  if(decision){
+   const scene=h('canvas',{width:320,height:110,'aria-hidden':'true'});
+   drawEncounter(scene,state,a);
+   const shields=Math.ceil(a.enemy.hp/20),total=Math.ceil(a.enemy.maxHp/20);
+   const meter=h('span',{'aria-label':'残りの守り '+shields+' / '+total},'◆'.repeat(shields)+'◇'.repeat(Math.max(0,total-shields)));
+   guide.prepend(h('div',{class:'shop-duel'},scene,h('div',{},h('b',{},a.enemy.name),h('div',{},meter,'　',h('span',{class:'shop-count'},(qs.index+1)+' / '+q.stepIds.length)))));
+  }else guide.append(btn('矢印の場所へ',()=>operationGuide?.scrollToTarget(),'operation-jump'));if(step.type==='wait')body.append(p('ゲーム内の時間を進めます。現実の時間で待つ必要はありません。'));
   if(!panel?.handlesAction&&!navAction&&step.id!=='PR-01-012'){body.append(renderAction(step,v=>runStep(step,v),'step',questSlip(q.id,step.id)));}if(step.id==='PR-01-012')body.append(p('保存できた！　次はミナの家へ。'),btn('町へ戻る',()=>returnToTown(step),'primary wide',{'data-guide-target':'true'}));body.append(h('div',{class:'operation-help'},btn('ことば・やり方を聞く',()=>help('what')),btn('村人に聞く',()=>help('tavern')),btn('この作業の説明を聞く',()=>narrationDialog(q))));
-  if(q.id.startsWith('PO-'))body.append(btn('案件・費用を見比べる',comparisonDialog,'quiet wide'));
+  if(['PO-02','PO-03','PO-06'].includes(q.id))body.append(btn(q.id==='PO-06'?'交換する額を試す':q.id==='PO-03'?'送料や値引きを変えてみる':'案件と費用を見比べる',()=>comparisonDialog(q.id),'quiet wide'));
  }
  body.append(h('div',{id:'action-error',class:'error',hidden:!ui.error},ui.error));phone.append(body,renderPhoneNavigation(document,phoneNav,navAction));
  const progress=h('details',{class:'operation-progress'},h('summary',{},'進み具合と練習残高'),p(qs.index+' / '+q.stepIds.length+' 工程 · すべて自動保存'),scenarioBalances(q),qs.timedChallengeEnabled?p(qs.completed?(qs.timeBonusAwarded?'時間チャレンジも達成しました。':'通常クリア。基本XP・装備・章印は得られます。'):qs.timeBonusStatus==='clock-unverified'?'時計を確認できないため、基本報酬で続けられます。':state.settings.hideTime?'残り時間は非表示です。自分のペースにも切り替えられます。':Date.now()>qs.deadlineAtReal?'期限後も基本XP・装備・章印を得られます。':'残り約'+Math.max(1,Math.ceil((qs.deadlineAtReal-Date.now())/60000))+'分。期限 '+new Date(qs.deadlineAtReal).toLocaleString('ja-JP')+'。現実の送金を急ぐ必要はありません。'):p('自分のペースで冒険中。'));
@@ -601,7 +640,8 @@ function hlpPracticeLabel(){
 }
 function trialKey(c){return 'help:'+(c.type==='BOSS'?'boss:':'review:')+c.id+':'+(c.actionId??c.taskId??'form');}
 function hintsFor(task,step,key){
- const hints=step?.hints??task.hints??['どの条件を守りたいか、依頼を読もう。',step?.why??step?.error??'どこにあるお金かな？　届く前の分は使えないよ。',task.hint??step?.instruction??task.instruction??'資料と同じ単位で入力しよう。'];
+ const localHint=/^(?:RV-PO-|CH-1-)/.test(step?.id??'')&&step?.why&&task.hints;
+ const hints=step?.hints??(localHint?[task.hints[0],step.why,task.hints[2]]:task.hints)??['どの条件を守りたいか、依頼を読もう。',step?.why??step?.error??'どこにあるお金かな？　届く前の分は使えないよ。',task.hint??step?.instruction??task.instruction??'資料と同じ単位で入力しよう。'];
  const titles=['何を確かめる？','どこを見る？','どう操作する？'];
  let level=Number(state.phoneState.formDrafts[key]??0);
  const box=h('div',{class:'trial-hint'});
@@ -654,6 +694,11 @@ function trialCard(task,step,rs,kind,id,submit){
 function trialFeedback(task){
  if(!task.explanation)return;
  const wrap=document.querySelector('.trail-case')??document.querySelector('.boss-task');
+ if(!wrap)return;
+ if(/^CH-1-|^RV-PO-/.test(task.id)){
+  if(wrap.classList.contains('trail-case'))wrap.prepend(h('details',{class:'trail-answer previous-seal'},h('summary',{},'✓ 前の封印が解けた！　理由を読む'),p(task.explanation)));
+  return;
+ }
  if(wrap)wrap.prepend(h('div',{role:'status',class:'trail-answer'},h('strong',{},'封印が解けた！ '),task.explanation));
 }
 function pointReview(main,q,rv,rs){
@@ -765,7 +810,7 @@ function compassMemo(){
  showDialog('潮読みの羅針盤',[p('あなたの取引の記録。買い注文から決済までを見比べよう。'),...states.map(([title,body])=>h('section',{class:'trail-answer'},h('strong',{},title),p(body))),Number.isFinite(pnl)&&steps.has('FX-02-019')?p('記録に残った確定損益は '+valueDisplay(pnl)+'円。'):null],[btn('閉じる',()=>modal.close(),'primary')]);
 }
 function renderInventory(main){
- main.append(renderRpgEquipment({document,state,onMemo:compassMemo,onEquip:gearId=>act({type:'RPG_EQUIP',gearId})}));
+ main.append(renderRpgEquipment({document,state,onMemo:id=>id==='insight-loupe'?comparisonDialog('all'):compassMemo(),onEquip:gearId=>act({type:'RPG_EQUIP',gearId})}));
  const missing=equipment.filter(e=>!state.inventory.includes(e.id));
  if(missing.length)main.append(noteSection('まだ出会っていない宝物　'+missing.length+'個',h('div',{class:'inventory'},missing.map(e=>h('article',{class:'equipment-card'},equipmentCanvas(e.id),h('h3',{},e.name),p(e.description))))));
 }
@@ -870,7 +915,7 @@ function render(){
  if(history.state?.trialId!==trialId||Boolean(history.state?.hlpReview)!==hlpReviewOpen||history.state?.reviewId!==reviewId)history.replaceState({...history.state,hlpReview:hlpReviewOpen,reviewId,trialId},'');
  const notice=document.querySelector('#toast');
  if(notice?.dataset.view && notice.dataset.view!==ui.view){notice.classList.remove('show');notice.textContent='';delete notice.dataset.view;}
- battleAnimation?.destroy();battleAnimation=null;ui.battleAnimating=false;encounterIntro?.destroy();encounterIntro=null;clearTimeout(combatArmTimer);combatArmTimer=null;normalizeTownPosition();operationGuide?.destroy();operationGuide=null;worldControls?.destroy();worldControls=null;document.body.classList.toggle('exploring',ui.view==='world');document.body.classList.toggle('playing',state.started);document.body.classList.toggle('large-text',state.settings.textLarge);document.body.classList.toggle('no-motion',state.settings.reducedMotion);const main=shell();({home:renderHome,world:renderWorldView,combat:renderCombatView,shop:renderShopView,quests:renderQuests,phone:renderPhone,boss:renderBossView,review:renderReview,inventory:renderInventory,records:renderRecords,settings:renderSettings}[ui.view]??renderWorldView)(main);renderTownArrival(main);if(ui.view==='phone'&&activeStep(state)){const phone=document.querySelector('.phone');if(phone)operationGuide=mountOperationGuide({document,phone,step:phoneGuideStep(activeStep(state),phone),showInstruction:true});}}
+ battleAnimation?.destroy();battleAnimation=null;ui.battleAnimating=false;encounterIntro?.destroy();encounterIntro=null;clearTimeout(combatArmTimer);combatArmTimer=null;normalizeTownPosition();operationGuide?.destroy();operationGuide=null;worldControls?.destroy();worldControls=null;document.body.classList.toggle('exploring',ui.view==='world');document.body.classList.toggle('playing',state.started);document.body.classList.toggle('large-text',state.settings.textLarge);document.body.classList.toggle('no-motion',state.settings.reducedMotion);const main=shell();({home:renderHome,world:renderWorldView,combat:renderCombatView,shop:renderShopView,quests:renderQuests,phone:renderPhone,boss:renderBossView,review:renderReview,inventory:renderInventory,records:renderRecords,settings:renderSettings}[ui.view]??renderWorldView)(main);renderTownArrival(main);if(ui.view==='phone'&&activeStep(state)){const phone=document.querySelector('.phone');if(phone)operationGuide=mountOperationGuide({document,phone,step:phoneGuideStep(shopStep(activeStep(state)),phone),showInstruction:true});}}
 let lastWalk=0;function walk(dx,dy){if(!store.writable||store.rawCorrupt||modal.open)return;if(!ensureStarted())return;if(state.rpg?.location?.mapId==='world'||state.rpg?.location?.mapId?.startsWith('cave:')){walkExpedition(dx,dy);return;}if(ui.room){const next=roomStep(ui.room.id,ui.room.position,dx,dy,state.currentChapter);ui.room.position=next;if(next.exit){leaveRoom();return;}document.querySelectorAll('.room-canvas').forEach(c=>renderRoom(c,visualState(),ui.room));const near=nearbyRoomPerson(ui.room.id,next,state.currentChapter);const label=document.querySelector('.world-position-status');if(label)label.textContent=near?'近くに人がいます。中央の「話す」で話しかけよう。':'';return;}const x=state.worldState.x+dx,y=state.worldState.y+dy,feature=getTownTravelFeatures(state.currentChapter).find(f=>f.x===x&&f.y===y),door=doorAt(x,y,state.currentChapter);if(feature?.type==='exit'){travelArea('world');return;}if(feature?.type==='shop'){openShop();return;}if(door){enterRoom(door.id);return;}move(state,dx,dy);saveQuiet();document.querySelectorAll('.world-canvas').forEach(c=>{drawTownWalkGuide(c,visualState(),storyGuide(),!ui.guideOff);});const objective=document.querySelector('.objective-copy strong');if(objective)objective.textContent=walkGuide()?.text??storyGuide().title;}
 function nearbyTalk(){if(state.rpg?.location?.mapId==='world'||state.rpg?.location?.mapId?.startsWith('cave:')){const f=nearbyRpgFeature(expeditionPosition());if(f)interactFeature(f);else toast('入口や魔物の近くへ歩こう。近道はメニューから選べます。');return;}if(ui.room){roomConversation();return;}const {x,y}=state.worldState,feature=getTownTravelFeatures(state.currentChapter).find(f=>Math.abs(f.x-x)+Math.abs(f.y-y)<=1);if(feature?.type==='shop'){openShop();return;}if(feature?.type==='exit'){travelArea('world');return;}const entrance=getTownDoors(state.currentChapter).find(d=>Math.abs(d.x-x)+Math.abs(d.y-y)<=1);if(entrance){enterRoom(entrance.id);return;}const index=getTownLayout(state.currentChapter).npcs.findIndex(([nx,ny])=>Math.abs(nx-x)+Math.abs(ny-y)<=2);if(index<0){toast('町の人に近づこう。メニューから依頼人の家へも入れます。');return;}talk(index);}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){e.preventDefault();openAdventureMenu();return;}if(modal.open||ui.view!=='world'||/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement?.tagName))return;const keys={ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};if(keys[e.key]){e.preventDefault();if(!e.repeat||Date.now()-lastWalk>100){worldControls?.keyStep(...keys[e.key],e.repeat);lastWalk=Date.now();}}else if(e.key==='Enter'||e.key===' '){e.preventDefault();nearbyTalk();}});
@@ -880,8 +925,20 @@ if(location.hash&&ui.view!=='review'&&ui.view!=='boss'&&state.rpg?.battle?.statu
 modal.addEventListener('close',()=>{modal.querySelectorAll('video').forEach(v=>v.pause());if(ui.narrationReturn){ui.narrationReturn=false;if(ui.view==='phone'){const s=activeStep(state);orientPhone(s?.type==='input'?'action':'guide',s?.type==='input');}}if(ui.rewardId){state.phoneState.pendingRewards=(state.phoneState.pendingRewards??[]).filter(id=>id!==ui.rewardId);ui.rewardId=null;saveQuiet();}});
 render();if(store.rawCorrupt)nav('settings');else if(state.phoneState.pendingRewards?.length&&(state.phoneState.pendingRewards[0]!=='traveler-notebook'||reportedToClient(state,'PR-01')))setTimeout(()=>rewardDialog(state.phoneState.pendingRewards[0]),200);
 
-function comparisonDialog(){const display=points.comparisonDisplay??{};showDialog('比べるメモ',[p('これは比較用のメモです。購入・交換は、練習画面の確認と確定が必要です。'),...Object.entries(display).map(([name,rows])=>h('section',{},h('h3',{},name),detailsBlock(rows))),h('h3',{},'カートの計算を試す'),cartPreview()]);}
-function cartPreview(){const box=h('div',{class:'comparison'});const output=h('p');const set=h('select',{'aria-label':'比較用の商品セット'},h('option',{value:2000},'標準セット2,000円'),h('option',{value:1900},'石けん小のセット1,900円'));const ship=h('select',{'aria-label':'比較用の送料'},h('option',{value:0},'送料0円'),h('option',{value:100},'送料100円'));const coupon=h('select',{'aria-label':'比較用のクーポン'},h('option',{value:0},'クーポンなし'),h('option',{value:100},'100円引き'));const update=()=>{const eligible=Number(set.value)-Number(coupon.value);output.textContent='対象金額 '+eligible.toLocaleString()+'円 / 支払い '+(eligible+Number(ship.value)).toLocaleString()+'円。'+(eligible>=2000?'対象金額の条件を満たします。':'送料は対象金額に含めません。2,000円に届きません。');};for(const input of[set,ship,coupon])input.addEventListener('change',update);box.append(set,ship,coupon,output);update();return box;}
+function comparisonDialog(section='all'){
+ const pages={
+  'PO-02':['案件と費用',()=>h('div',{class:'shop-clue'},p('1Pは1円分。もらえる分から追加で払う分を引いて比べよう。'),p('A　300P ／ 追加なし'),p('B　500P ／ 送料600円'),p('C　600P ／ 余分な品1,000円'),section==='all'?h('details',{},h('summary',{},'計算を確かめる'),detailsBlock(points.comparisonDisplay.通販案件)):null)],
+  'PO-03':['カートの計算',cartPreview],
+  'PO-06':['ギフトの交換',()=>giftPreview({h,p})]
+ };
+ const body=h('div',{class:'shop-notebook'},small('ここで試しても、注文やポイントは変わらないよ。'));
+ for(const [id,[title,make]] of Object.entries(pages)){
+  if(section==='all')body.append(h('details',{},h('summary',{},title),make()));
+  else if(section===id)body.append(make());
+ }
+ showDialog(section==='all'?'見通しのルーペ':pages[section][0],[body],[btn('閉じる',()=>modal.close(),'wide')]);
+}
+function cartPreview(){const box=h('div',{class:'comparison'});const output=h('p');const set=h('select',{'aria-label':'比較用の商品セット'},h('option',{value:2000},'標準セット2,000円'),h('option',{value:1900},'石けん小のセット1,900円'));const ship=h('select',{'aria-label':'比較用の送料'},h('option',{value:0},'送料0円'),h('option',{value:100},'送料100円'));const coupon=h('select',{'aria-label':'比較用のクーポン'},h('option',{value:0},'クーポンなし'),h('option',{value:100},'100円引き'));const update=()=>{const {eligible,payment}=orderTotals(Number(coupon.value),Number(set.value),Number(ship.value));output.textContent='対象金額 '+eligible.toLocaleString()+'円 / 支払い '+payment.toLocaleString()+'円。'+(eligible>=2000?'対象金額の条件を満たします。':'送料は対象金額に含めません。2,000円に届きません。');};for(const input of[set,ship,coupon])input.addEventListener('change',update);box.append(set,ship,coupon,output);update();return box;}
 
 function resumeFromChapter(key){const qs=state.questStates[key];if(!qs||qs.completed)return;if(qs.questId==='HY-EXIT'&&state.selectedRoute!==qs.routeId){if(!act({type:'ROUTE',route:qs.routeId},{render:false}))return;}startQuest(questById[qs.questId],false);}
 
@@ -893,7 +950,7 @@ function storyGuide(){const original=getStoryGuide(state),entry=entryEncounter()
 function openQuestPhone(q){ui.view='phone';ui.divert=null;render();window.scrollTo(0,0);orientPhone();const record=state.questStates[state.activeQuestKey];
  if(!record?.index){narrationDialog(q);return;}
  const prev=stepById[q.stepIds[record.index-1]],next=activeStep(state);
- if(next)showDialog('練習のつづき',[small('ここまでできた'),p(prev.result??prev.label??prev.instruction),small('次の一歩'),p(getFxOperationInstruction(next)??next.instruction)],[btn('続きから始める',()=>{modal.close();orientPhone();},'primary'),btn('説明を聞く',()=>narrationDialog(q))]);}
+ if(next)showDialog('練習のつづき',[small('ここまでできた'),p(prev.result??prev.label??prev.instruction),small('次の一歩'),p(getFxOperationInstruction(shopStep(next))??next.instruction)],[btn('続きから始める',()=>{modal.close();orientPhone();},'primary'),btn('説明を聞く',()=>narrationDialog(q))]);}
 function travelArea(mapId){if(!ensureStarted())return;const from=state.rpg?.location?.mapId??('town:'+state.currentChapter);if(!act({type:'RPG_TRAVEL',mapId},{render:false}))return;ui.room=null;ui.view='world';ui.expeditionPosition=getRpgSpawn(mapId,from);if(mapId.startsWith('town:')){Object.assign(state.worldState,{x:12,y:16,direction:2,walkFrame:0});saveQuiet();}render();window.scrollTo(0,0);}
 function expeditionPosition(){const mapId=state.rpg?.location?.mapId??'world';if(ui.expeditionPosition?.mapId!==mapId)ui.expeditionPosition=getRpgSpawn(mapId,'town:'+state.currentChapter);return ui.expeditionPosition;}
 function interactFeature(feature){if(feature.type==='quest-gate'){meetGate(feature.chapterId);return;}if(feature.targetMapId)travelArea(feature.targetMapId);}
