@@ -146,6 +146,46 @@ test('form hints keep their own line between the field, optional value and confi
  assert.deepEqual(form.children, [s.target, candidate, submit]);
 });
 
+test('shopping choices stay above the marker when the arrow turns toward confirmation', () => {
+ const s = scene({tag:'div'});
+ const form = new Element('form');
+
+ const submit = new Element('button');
+ submit.textContent = 'この案件で進む';
+ s.target.remove();
+ s.phone.append(form);
+ form.append(s.target, submit);
+ for (const target of [s.target, submit]) {
+  target.closest = selector => selector === '.action-group' ? form : null;
+  const move = (node, offset) => {
+   node.remove();
+   form.children.splice(form.children.indexOf(target) + offset, 0, node);
+   node.parent = form;
+  };
+  target.before = node => move(node, 0);
+  target.after = node => move(node, 1);
+  Object.defineProperty(target, 'previousSibling', {get: () => form.children[form.children.indexOf(target) - 1]});
+  Object.defineProperty(target, 'nextSibling', {get: () => form.children[form.children.indexOf(target) + 1]});
+ }
+ s.phone.querySelector = selector => selector === '[data-guide-submit]' ? submit : s.target;
+ s.target.classList.add('shop-options');
+ s.target.dataset={chosen:'false'};
+ const guide=mountOperationGuide({document:s.doc,phone:s.phone,step:{type:'select'},showInstruction:true});
+ const marker=s.target.nextSibling;
+ assert.deepEqual(form.children,[s.target,marker,submit]);
+ assert.equal(marker.attributes['data-placement'],'below');
+ assert.equal(marker.children[1].textContent,'▲');
+ s.target.dataset.chosen='true';
+ s.phone.emit('change');
+ s.win.flush();
+ assert.deepEqual(form.children,[s.target,marker,submit]);
+ assert.equal(marker.attributes['data-placement'],'above');
+ assert.equal(marker.children[1].textContent,'▼');
+ assert.equal(submit.clicks,0);
+ assert.equal(submit.scrollCalls.length,0);
+ guide.destroy();
+});
+
 test('the home arrow occupies a separate row above the requested app', () => {
  const s = scene({targetTop: 220, targetLeft: 120, targetWidth: 80});
  const grid = new Element('div');

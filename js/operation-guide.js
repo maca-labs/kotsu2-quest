@@ -55,7 +55,9 @@ export function mountOperationGuide({document:doc,phone,step,showInstruction=fal
   // actual submit button. Reserve a line for the hint beside the real target.
   const group = target.closest?.('.action-group');
   if (group) {
-   placeInFlow(target, !confirming && (edit || tag === 'INPUT' || tag === 'SELECT') ? 'below' : 'above', 'field');
+   // Keep the choices in place. Point up to the list, then down to confirm.
+   const choosing=target.classList?.contains?.('shop-options');
+   placeInFlow(target, !confirming && (choosing || edit || tag === 'INPUT' || tag === 'SELECT') ? 'below' : 'above', 'field');
    marker.style.setProperty('--guide-arrow-left', '50%');
    return;
   }

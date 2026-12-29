@@ -23,14 +23,15 @@ export function shopPanel({h,btn,p,small,portrait,state,step,card,submit,save}){
   commit.disabled=blank;
   for(const b of group.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',String(value===b.dataset.choice));
   group.dataset.chosen=String(!blank);
-  let line='';
+  // Show the estimate before editing too, so the confirmation stays in place.
+  let line=step.id==='P071'?'ギフト 0円分 ／ 残り 300P':'';
   if(!blank&&step.id==='P071'){
    const n=Number(value.normalize('NFKC')),q=quoteGift('A',n);
    line=!Number.isInteger(n)||n<0?'数字だけを入れよう。':q.error??`ギフト ${q.amount}円分 ／ 残り ${q.remaining}P`;
   }
-  if(!blank&&['P037','P038'].includes(step.id)){
-   const t=orderTotals(Number(value));
-   line='この内容なら、商品代は'+t.eligible.toLocaleString('ja-JP')+'円。';
+  if(['P037','P038'].includes(step.id)){
+   const t=orderTotals(blank?Number(drafts['PO-03']?.coupon??0):Number(value));
+   line=(blank?'いまの商品代　':'試算した商品代　')+t.eligible.toLocaleString('ja-JP')+'円';
   }
   preview.textContent=line;
   preview.hidden=!line;
@@ -43,7 +44,6 @@ export function shopPanel({h,btn,p,small,portrait,state,step,card,submit,save}){
    const choose=btn([h('b',{},option.name),option.note?small(option.note):null],()=>{
     change(option.value);
     group.dispatchEvent(new Event('change',{bubbles:true}));
-    if(commit.getBoundingClientRect().bottom>window.innerHeight-10)commit.scrollIntoView({block:'nearest'});
    },'shop-option',{'data-choice':option.value});
    group.append(choose);
   }

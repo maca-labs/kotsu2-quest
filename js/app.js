@@ -485,10 +485,9 @@ function renderAction(step,callback,namespace='step',receipt=null){
     state.phoneState.formDrafts[draft]=value;saveQuiet();
     for(const row of options.children)row.setAttribute('aria-pressed',String(row.dataset.choice===value));
     confirm.disabled=false;
-    if(confirm.getBoundingClientRect().bottom>window.innerHeight)confirm.scrollIntoView({block:'nearest'});
    },'shop-option',{'data-choice':value,'aria-pressed':selected===value}));
   }
-  group.append(h('strong',{},step.fieldLabel),options,confirm);
+  group.append(h('strong',{},step.fieldLabel),small('　1つ選んだら、下のボタンで決めよう。'),options,confirm);
  }else if(step.type==='select'){
  if(namespace==='step'){const data=practiceData(step);if(data)group.append(data);}const label=step.fieldLabel??phoneFieldLabels[step.field]??humanFieldLabel(step.field)??'選択する内容';group.append(h('label',{class:'field-label',for:`select-${step.id}`},label));const choiceError=(marketLesson||transferLesson||cryptoTrial)?h('p',{class:'practice-field-error',id:'error-'+step.id,role:'alert',hidden:true}):null;
  if(choiceError)group.append(choiceError);
