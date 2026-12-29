@@ -52,6 +52,27 @@ test('the shop offers a leave action before the shelf as well as after it',()=>{
  assert.ok(top);assert.ok(bottom);assert.ok(nodes.indexOf(top)<nodes.findIndex(node=>node.attributes['aria-label']==='こだまの銅剣'));top.click();bottom.click();assert.deepEqual(calls,['leave','leave']);assert.deepEqual(state,before);
 });
 
+test('purchase preview replaces the staff, shows coins left, and discards stale confirmations',()=>{
+ const state=fundedShop(),before=structuredClone(state),buys=[];
+ const root=renderRpgShop({document:doc,state,onBuy:id=>buys.push(id)});
+ const [sword,armor]=buttons(root).filter(b=>b.textContent==='この品を買う');
+ sword.click();
+ const first=find(root,'この内容で買う');
+ assert.match(text(root),/今の攻撃7 → 装備後10/);assert.match(text(root),/買ったあとの残り　3 枚/);
+ armor.click();first.click();assert.deepEqual(buys,[]);assert.doesNotMatch(text(root),/今の攻撃7/);
+ assert.match(text(root),/今の防御2 → 装備後4/);assert.match(text(root),/買ったあとの残り　7 枚/);
+ const second=find(root,'この内容で買う');second.click();second.click();
+ assert.deepEqual(buys,['rpg-cloth-armor']);assert.deepEqual(state,before);
+});
+
+test('the compass memo opens for an owned item without changing equipment',()=>{
+ const state=createState(),calls=[];state.inventory.push('tide-compass');
+ const before=structuredClone(state);
+ const root=renderRpgEquipment({document:doc,state,onMemo:id=>calls.push(id)});
+ find(root,'注文前・建玉・決済後を見比べる').click();
+ assert.deepEqual(calls,['tide-compass']);assert.deepEqual(state,before);
+});
+
 test('shop shortages cannot buy and equipment shows actual engine totals only after equipping',()=>{
  let state=createState();state=act(state,{type:'RPG_TRAVEL',mapId:'shop:CH-0'});const buys=[],poor=renderRpgShop({document:doc,state,onBuy:id=>buys.push(id)});for(const button of buttons(poor).filter(button=>button.textContent==='冒険コインが足りません')){assert.equal(button.disabled,true);button.click();}assert.deepEqual(buys,[]);
  state=fundedShop();state=act(state,{type:'RPG_BUY',gearId:'rpg-copper-sword'});const before=structuredClone(state),equipCalls=[],root=renderRpgEquipment({document:doc,state,onEquip:id=>equipCalls.push(id)});assert.equal(getBattleStats(state).attack,7);assert.match(text(root),/購入済み・まだ装備していません/);assert.match(text(root),/買っただけでは強さは変わりません/);assert.deepEqual(state,before);

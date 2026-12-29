@@ -1,0 +1,67 @@
+/* The notebook and practice slips share ink, parchment and enamel accents. */
+.trail-case,.trial-result,.trial-hero,.trial-form,.field-note,.trail-answer,.trail-stamp {box-sizing:border-box;overflow-wrap:anywhere;min-width:0}
+.trail-case,.trial-result,.trial-hero,.field-note {width:min(100%,680px);margin:0 auto 12px}
+.trail-case,.field-note {background:#fff9e9;color:#253942;border:2px solid #776039;box-shadow:0 3px 0 #3c3128;border-radius:14px;padding:clamp(14px,3vw,24px);text-align:left}
+.trail-case h2,.field-note h2,.trail-case h3,.trail-case small,.trail-case label,.field-note small,.field-note h3 {color:#233b40}
+.trial-hero,.trail-pair,.note-head {display:flex;align-items:center;gap:12px}
+.trial-hero small,.note-head small {display:block}
+.trial-hero .portrait,.note-head .portrait {width:52px;height:52px;flex:none;image-rendering:pixelated}
+.trial-hero {padding:10px 16px;color:#fff9df;background:#17394b;border-radius:12px;border:1px solid #dfbd78}
+.trial-hero small {color:#ffdb85}
+.trial-hero strong {display:block;font-size:1.1rem}
+.trail-pair {margin:12px auto;align-items:stretch}
+.trail-pair>* {flex:1;min-width:0}
+.trail-case p,.field-note p,.trial-result p,.trial-form p {margin:6px 0;line-height:1.6}
+.trail-case h2,.field-note h2 {margin:5px 0 8px;font-size:clamp(18px,4vw,23px);line-height:1.35}
+.trail-case .details {padding:10px 12px;border:1px solid #c6b282;border-left:4px solid #a27830;border-radius:6px;background:#fffef6;color:#263b40;font-variant-numeric:tabular-nums;margin:10px 0}
+.trail-case .details p {margin:3px 0;font-size:15px;color:inherit}
+.trail-case .action-group {text-align:left;background:transparent;padding:0;margin:10px 0}
+.trail-case .action-instruction {margin:4px 0 8px;font-size:16px}
+.trail-case .field-label {font-size:15px;font-weight:700}
+.trail-case :is(input,select),.trial-form input {display:block;width:100%;min-height:48px;font-size:16px;color:#132f36;background:#fff;border:2px solid #687f7b;box-sizing:border-box;margin:6px 0}
+.trail-case .error,.trial-form .error {color:#902510;background:#ffebe0}
+.trial-hint {margin-top:8px}
+.trial-hint .quiet,.trial-sign {color:#184c54;background:#fffdf1;border:1px solid #8f987a}
+.trail-case button,.field-note button,.trial-form button,.trial-result button {min-height:44px}
+.trail-case .action-group .primary,.field-note .primary,.trial-form .primary {color:#fff;background:#126251;border:1px solid #0b4639;box-shadow:0 2px 0 #0a423b}
+.trail-answer,.trail-stamp,.step-response:not(:empty) {color:#174f40;background:#e3f5e9;padding:10px 12px;border-left:4px solid #278162;border-radius:5px;font-size:15px;line-height:1.5}
+.step-response:empty {display:none}
+.trail-stamp {font-size:14px}
+.trail-lead {line-height:1.45;text-align:center;margin:4px 0 8px}
+.expedition-folder>summary,.note-section>summary {cursor:pointer;min-height:46px;padding:12px 6px;box-sizing:border-box;font-weight:700}
+.note-section {padding:4px 14px;margin:12px 0;background:#142f3b;color:#fff5d8;border:1px solid #c7974b;border-radius:12px}
+.note-section .note-section {background:#1a3945}
+.note-section .mastery-objective,.note-section small,.note-section .mastery-objective span {color:#f2f4ec}
+.note-section .mastery-objective {gap:8px;flex-wrap:wrap}
+.note-section~.card {margin-top:10px}
+.field-note .note-head {border-bottom:1px dashed #977f5e;padding-bottom:8px;margin-bottom:10px}
+.field-note .note-head strong {display:block;font-size:18px;line-height:1.5}
+.field-note .trail-answer {margin:10px 0}
+.seal-broken .boss-canvas {animation:trial-hit .38s steps(3)}
+@keyframes trial-hit {25%{transform:translateX(-5px);filter:brightness(2)}75%{transform:translateX(4px);filter:brightness(1.5)}}
+@media(prefers-reduced-motion:reduce){.seal-broken .boss-canvas {animation:none}}
+@media(max-width:760px){
+ .boss-layout:has(.trail-case) {display:flex;flex-direction:column;gap:8px;scroll-margin-top:68px}
+ .boss-layout:has(.trail-case) .boss-stage {display:grid;min-height:0;height:auto;grid-template-columns:70px 1fr;align-items:center;gap:4px 12px;padding:7px 12px;width:100%}
+ .boss-layout:has(.trail-case) .boss-canvas {width:68px;height:56px;grid-row:1/4;margin:0}
+ .boss-layout:has(.trail-case) .boss-stage h2 {font-size:16px;margin:0}
+ .boss-layout:has(.trail-case) .boss-stage .progress {margin:0;width:100%}
+ .boss-task:has(.trail-case) {padding:0;background:none;box-shadow:none;border:0}
+ .trail-case .details {font-size:15px;line-height:1.5}
+ .trail-case .details p {line-height:1.5}
+ .trial-hero {margin-bottom:8px;padding:7px 12px}
+ .trail-case {padding:12px}
+ .trail-pair {gap:8px}
+ .expedition-folder>summary {min-height:44px}
+}
+.field-note button+button,.trial-result button+button {margin-top:6px}
+.trial-result .trail-pair button {margin-top:0}
+.trail-case .trail-stamp {display:block}
+.delivery-moment {display:flex;gap:12px;align-items:center;border:1px solid #987a44;background:#fff4cd;color:#203b43;border-radius:9px;padding:8px 12px;margin:8px 0;font-size:14px;line-height:1.5}
+.delivery-moment canvas {width:46px;height:32px;image-rendering:pixelated}
+.delivery-moment.arrived canvas {animation:carry-back .55s steps(6) both}
+.delivery-moment.clock canvas {animation:ring-day .5s steps(3)}
+@keyframes carry-back {0%{transform:translateX(-22px)}45%{transform:translate(-10px,-4px)}to{transform:none}}
+@keyframes ring-day {25%{transform:rotate(15deg)}75%{transform:rotate(-15deg)}}
+.no-motion .delivery-moment canvas,.no-motion .boss-canvas {animation:none}
+@media(prefers-reduced-motion:reduce){.delivery-moment canvas{animation:none!important}}

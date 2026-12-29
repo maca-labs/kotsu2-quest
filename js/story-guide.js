@@ -72,14 +72,21 @@ function nextTown(state,id){
 // The usual NPC command already records conversations and awards its first XP
 // once. A conversation after this quest's actual final step is the report; no
 // new saved flag, reward or required learning operation is introduced here.
-function reportedToClient(state,quest){
+function finishedIndex(state,quest,key){
  const journal=state.journal??[],lastStep=quest.stepIds.at(-1);
- const finishedAt=journal.findLastIndex(entry=>entry.command?.type==='STEP'&&entry.command.id===lastStep);
+ return journal.findLastIndex(({command,at})=>command?.type==='STEP'&&command.id===lastStep&&
+  (!key||(command.recordKey!=null?command.recordKey===key:
+   quest.id!=='HY-EXIT'||!state.questStates[key]?.completedAtReal||at===state.questStates[key].completedAtReal)));
+}
+export function reportedToClient(state,quest,key){
+ if(typeof quest==='string')quest=questById[quest];
+ if(!quest)return false;
+ const journal=state.journal??[],finishedAt=finishedIndex(state,quest,key);
  if(finishedAt<0)return false;
  return journal.slice(finishedAt+1).some(({command})=>{
-  if(command?.type!=='NPC' || command.index!==0 || (command.chapterId??state.currentChapter)!==quest.chapterId)return false;
-  // Older saves recorded the speaker's town and index only.
-  return !['LD-01','LV-01'].includes(quest.id) || command.reportFor===undefined || command.reportFor===quest.id;
+  if(command?.type!=='NPC'||command.index!==0||(command.chapterId??state.currentChapter)!==quest.chapterId)return false;
+  if(command.reportFor===undefined)return true; // Saves before named recipients.
+  return command.reportFor===quest.id && (!key||command.reportKey===undefined||command.reportKey===key);
  });
 }
 
@@ -89,9 +96,9 @@ function unreportedRequest(state,chapterId){
  const lastBoss=journal.findLastIndex(row=>row.command?.type==='BOSS'&&row.command.id===chapterId);
  return Object.entries(state.questStates)
   .map(([key,record])=>({key,record,quest:questById[record.questId]}))
-  .filter(({record,quest})=>record.completed&&quest?.chapterId===chapterId&&!reportedToClient(state,quest))
-  .map(entry=>({...entry,finishedAt:journal.findLastIndex(row=>row.command?.type==='STEP'&&row.command.id===entry.quest.stepIds.at(-1))}))
-  .filter(entry=>!cleared||entry.finishedAt>lastBoss)
+  .filter(({record,quest,key})=>record.completed&&quest?.chapterId===chapterId&&!reportedToClient(state,quest,key))
+  .map(entry=>({...entry,finishedAt:finishedIndex(state,entry.quest,entry.key)}))
+  .filter(entry=>!cleared||entry.finishedAt>lastBoss||journal[entry.finishedAt]?.command?.recordKey||journal[lastBoss]?.command?.challengeVersion)
   .sort((a,b)=>b.finishedAt-a.finishedAt||(b.key===state.activeQuestKey?1:0)-(a.key===state.activeQuestKey?1:0))[0]??null;
 }
 

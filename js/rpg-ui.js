@@ -1,4 +1,4 @@
-import {getRpgView} from './rpg.js';
+import {getRpgView,getBattleStats} from './rpg.js';
 import {equipmentById} from './content.js';
 import {makeBattleStage,makeBattleActionIcon} from './battle-art.js';
 import {drawWalkingCharacter} from './character-art.js';
@@ -138,13 +138,35 @@ function pixelPicture(doc,kind,item={},avatar=0){
  return canvas;
 }
 
-function gearCard({doc,ui,gear,view,onBuy,onEquip,shop=false,onConfirm}){
- const {node,button}=ui,card=node('article','','rpg-gear-card');card.setAttribute('aria-label',gear.name);card.append(pixelPicture(doc,'gear',gear));
+// Read the effective totals from the battle engine on a temporary loadout.
+// Exchanging a sword replaces the existing weapon, including a reward item.
+function replacementText(state,gear,stats){
+ const r=state.rpg;
+ const after=getBattleStats({...state,rpg:{...r,ownedGear:[...r.ownedGear,gear.id],equipped:{...r.equipped,[gear.slot]:gear.id}}});
+ const changes=[];
+ for(const [key,name] of [['attack','攻撃'],['defense','防御'],['skill','強打の追加の力'],['maxHp','最大HP']]){
+  if(stats[key]!==after[key]||gear[key])changes.push(`今の${name}${format(stats[key])} → 装備後${format(after[key])}`);
+ }
+ return changes.join(' ／ ');
+}
+
+function reveal(element){
+ element?.focus?.({preventScroll:true});
+ element?.scrollIntoView?.({behavior:'instant',block:'center',inline:'nearest'});
+}
+
+function gearCard({doc,ui,gear,view,onEquip,shop=false,onConfirm}){
+ const {node,button}=ui,card=node('article','','rpg-gear-card');card.setAttribute('aria-label',gear.name);card.setAttribute('data-gear-id',gear.id);card.tabIndex=-1;card.append(pixelPicture(doc,'gear',gear));
  const copy=node('div','','rpg-gear-copy');copy.append(node('h3',gear.name),node('p',slotName(gear.slot),'rpg-small'));
  const effects=[];if(gear.attack)effects.push(`攻撃 +${format(gear.attack)}`);if(gear.defense)effects.push(`防御 +${format(gear.defense)}`);copy.append(node('p',effects.join(' ／ '),'rpg-gear-effect'));if(gear.description)copy.append(node('p',gear.description,'rpg-small'));card.append(copy);
  const commands=node('div','','rpg-gear-commands');
- if(gear.owned){commands.append(node('p',gear.equipped?'装備中':'購入済み・まだ装備していません','rpg-owned'),button(gear.equipped?'装備中':'この装備を身につける',()=>onEquip?.(gear.id),{primary:!gear.equipped,disabled:gear.equipped||view.battle?.status==='active'}));}
- else if(shop){commands.append(node('p',`${format(gear.price)} 冒険コイン`,'rpg-price'),button(gear.canBuy?'この品を買う':'冒険コインが足りません',()=>onConfirm(card,gear),{primary:gear.canBuy,disabled:!gear.canBuy}));}
+ if(gear.owned){
+  const power=gear.slot==='weapon'?'攻撃 '+format(view.stats.attack):'防御 '+format(view.stats.defense);
+  commands.append(node('p',gear.equipped?'装備中　'+power:'購入済み・まだ装備していません','rpg-owned'),button(gear.equipped?'装備中':'この装備を身につける',()=>onEquip?.(gear.id),{primary:!gear.equipped,disabled:gear.equipped||view.battle?.status==='active'}));
+ }else if(shop){
+  const buy=button(gear.canBuy?'この品を買う':'冒険コインが足りません',()=>onConfirm(card,gear,commands,buy),{primary:gear.canBuy,disabled:!gear.canBuy});
+  commands.append(node('p',`${format(gear.price)} 冒険コイン`,'rpg-price'),buy);
+ }
  card.append(commands);return card;
 }
 
@@ -171,14 +193,53 @@ export function renderRpgShop({document:doc,state,onBuy,onEquip,onLeave}){
  const ui=elements(doc),{node,button,currency,note,stats}=ui,view=getRpgView(state),root=node('section','','rpg-ui rpg-shop');root.setAttribute('aria-label','武器・防具店');root.append(node('h2','こだま武具店'),button('店の外へ',onLeave),pixelPicture(doc,'shop'),node('p','店主「どの装備を見る？ 値段と強さを見比べておくれ。」','rpg-instruction'),currency(view.coins),note());
  const total=node('details','','rpg-equipment-total');total.append(node('summary','いまの装備込みの強さを見る'),stats(view));root.append(total);
  let pending=null;
- const confirm=(card,gear)=>{pending?.remove();const box=node('section','','rpg-purchase-confirm');box.setAttribute('aria-label',`${gear.name}の購入確認`);box.append(node('h4','この品を買いますか？'),node('p',`${gear.name}：${format(gear.price)} 冒険コイン`),node('p',`いま持っている冒険コイン：${format(view.coins)} 枚`),node('p','買ったあとに「この装備を身につける」を押すと、強さに反映されます。','rpg-small'),button('この内容で買う',()=>onBuy?.(gear.id),{primary:true}),button('買わずに戻る',()=>{box.remove();pending=null;}));card.append(box);pending=box;};
- const shelf=node('div','','rpg-gear-list');for(const gear of view.shop)shelf.append(gearCard({doc,ui,gear,view,onBuy,onEquip,shop:true,onConfirm:confirm}));root.append(shelf,node('p','武器は攻撃、防具は守りを強くします。装備してから旅へ出よう。','rpg-small'),node('p','装備が強くても、大切な確認工程は飛ばしません。','rpg-small'),button('店を出て町へ戻る',onLeave));return root;
+ const findCard=id=>doc.querySelector?.(`.rpg-shop [data-gear-id="${id}"]`);
+ const confirm=(card,gear,commands,opener)=>{
+  pending?.cancel(false);
+  const box=node('section','','rpg-purchase-confirm');
+  box.setAttribute('aria-label',`${gear.name}の購入確認`);box.tabIndex=-1;
+  function cancel(restore=true){
+   if(pending?.box!==box)return;
+   box.remove();commands.hidden=false;pending=null;
+   if(restore)reveal(opener);
+  }
+  const commit=button('この内容で買う',()=>{
+   if(pending?.box!==box)return;
+   commit.disabled=true;
+   if(onBuy?.(gear.id)===false){commit.disabled=false;return;}
+   reveal(findCard(gear.id));
+  },{primary:true});
+  const actions=node('div','','rpg-purchase-actions');
+  actions.append(commit,button('買わずに戻る',cancel));
+  box.append(node('h4',`${gear.name}を買いますか？`),
+   node('p',`価格　${format(gear.price)} 冒険コイン`),
+   node('p',`いま持っている冒険コイン：${format(view.coins)} 枚`,'rpg-small'),
+   node('strong',`買ったあとの残り　${format(view.coins-gear.price)} 枚`),
+   node('strong',replacementText(state,gear,view.stats),'rpg-power-change'),
+   node('p','買ったあとに「この装備を身につける」を押すと、強さが変わるよ。','rpg-small'),actions);
+  box.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancel();}
+  });
+  commands.hidden=true;card.append(box);pending={box,cancel};reveal(box);
+ };
+ const equip=id=>{if(onEquip?.(id)!==false)reveal(findCard(id));};
+ const shelf=node('div','','rpg-gear-list');for(const gear of view.shop)shelf.append(gearCard({doc,ui,gear,view,onEquip:equip,shop:true,onConfirm:confirm}));root.append(shelf,node('p','武器は攻撃、防具は守りを強くします。装備してから旅へ出よう。','rpg-small'),node('p','装備が強くても、大切な確認工程は飛ばしません。','rpg-small'),button('店を出て町へ戻る',onLeave));return root;
 }
 
-export function renderRpgEquipment({document:doc,state,onEquip}){
+export function renderRpgEquipment({document:doc,state,onEquip,onMemo}){
  const ui=elements(doc),{node,button,stats}=ui,view=getRpgView(state),root=node('section','','rpg-ui rpg-equipment');root.setAttribute('aria-label','旅の戦闘装備');root.append(node('h2','旅の装備'),node('p','身につけたい装備を一つ選ぼう。','rpg-instruction'));
  const current=node('section','','rpg-equipped-summary');current.append(pixelPicture(doc,'hero',view.stats,state.avatar),stats(view));const weapon=view.shop.find(gear=>gear.id===view.stats.weaponId),armor=view.shop.find(gear=>gear.id===view.stats.armorId);current.append(node('p',`武器：${weapon?.name??itemName(view.stats.weaponId)}`),node('p',`旅服・よろい：${armor?.name??'まだ身につけていません'}`));root.append(current);
  const list=node('div','','rpg-gear-list');for(const gear of view.shop.filter(gear=>gear.owned))list.append(gearCard({doc,ui,gear,view,onEquip}));
- for(const id of state.inventory??[]){const equipment=equipmentById[id];if(!equipment)continue;const equipped=view.stats.itemIds.includes(id),card=node('article','','rpg-gear-card');card.append(pixelPicture(doc,'gear',{...equipment,slot:equipment.slot==='weapon'?'weapon-relic':equipment.slot}));const copy=node('div','','rpg-gear-copy');copy.append(node('h3',equipment.name),node('p',equipment.description??equipment.effect??'冒険で受け取った装備です。','rpg-small'),node('p',equipped?'装備中・上の強さに反映しています':'所持しています','rpg-owned'));const commands=node('div','','rpg-gear-commands');commands.append(button(equipped?'装備中':'この装備を身につける',()=>onEquip?.(id),{primary:!equipped,disabled:equipped||view.battle?.status==='active'}));card.append(copy,commands);list.append(card);}
+ for(const id of state.inventory??[]){
+  const equipment=equipmentById[id];if(!equipment)continue;
+  const equipped=view.stats.itemIds.includes(id),card=node('article','','rpg-gear-card');
+  card.append(pixelPicture(doc,'gear',{...equipment,slot:equipment.slot==='weapon'?'weapon-relic':equipment.slot}));
+  const copy=node('div','','rpg-gear-copy');
+  copy.append(node('h3',equipment.name),node('p',equipment.description??equipment.effect??'冒険で受け取った装備です。','rpg-small'),node('p',equipped?'装備中・上の強さに反映しています':'所持しています','rpg-owned'));
+  const commands=node('div','','rpg-gear-commands');
+  commands.append(button(equipped?'装備中':'この装備を身につける',()=>onEquip?.(id),{primary:!equipped,disabled:equipped||view.battle?.status==='active'}));
+  if(id==='tide-compass'&&onMemo)commands.append(button('注文前・建玉・決済後を見比べる',()=>onMemo(id)));
+  card.append(copy,commands);list.append(card);
+ }
  root.append(list,node('p','買っただけでは強さは変わりません。身につけた装備の効果が、上の合計に反映されます。','rpg-small'),node('p','装備は旅の戦闘を助けます。スマホの確認や章の試練は、自分で一つずつ進めます。','rpg-small'));return root;
 }

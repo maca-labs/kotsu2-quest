@@ -150,7 +150,18 @@ export function renderPhonePanel({document:doc,state,step,quest,recordKey=state.
   const selected=selectQuestMail(state,quest,step);
   body.append(el('div','受信トレイ','font-size:12px;font-weight:700;letter-spacing:.08em'));
   if(selected){const[id,m]=selected;if(m.read===false||/受信一覧|受信トレイ/.test(step.screenTitle??'')){body.append(button((m.read?'':'● ')+(quest?.id==='PR-01'?'郵便屋の練習メール：':'')+(m.subject||m.title||'練習メール'),()=>onAction?.(step.value),true));return {element:root,handlesAction:true};}const message=box(m.subject||m.title||'旅人さんへのお知らせ');message.append(text(`差出人：${quest?.id==='PR-01'?'郵便屋ミナ（練習）':m.from||'ゲーム内の案内係'}`,true),text(m.body||m.text||'このお知らせは練習用です。'));
-   if(m.code)message.append(box(quest?.id==='PR-01'?'メールの合言葉':'メールの確認コード',String(m.code)));
+   if(m.code){
+    const isIntro=quest?.id==='PR-01';
+    const seal=getPhoneGuideView(state,quest,step)?.copyState==='copied';
+    const code=box(isIntro?'メールの合言葉':'メールの確認コード',String(m.code));
+    code.className='mail-code'+(seal?' is-copied':'');
+    if(seal){
+     const receipt=el('strong',isIntro?'合言葉をコピーしたよ。':'確認コードをコピーしたよ。');
+     receipt.setAttribute('role','status');
+     code.append(receipt);
+    }
+    message.append(code);
+   }
    if(m.warning)message.append(text('この要求には応じず、本文の外のボタンから案内を閉じよう。',true));body.append(message);
    if(/コピー/.test(step.instruction||'')){body.append(actionButton(step.questId==='PR-01'?'合言葉をコピー':'このメールの練習コードをコピー',step.value??m.code));handlesAction=true;}
    else if(/スター/.test(step.instruction||'')){body.append(actionButton('注文メールにスターを付ける',step.value));handlesAction=true;}
@@ -356,14 +367,24 @@ export function renderPhonePanel({document:doc,state,step,quest,recordKey=state.
  }else if(step.appId==='gift'||step.appId==='exchange'){
   body.append(box('交換先を見比べる','最低交換数・単位・手数料・有効期限・使う予定を確認します。'),ledger());
  }else if(step.appId==='memo'){
-  body.append(box('いまの依頼',quest?.title||'小さな一歩'),box('ゲーム内の一時メモ（コピーした言葉）',getPhoneGuideView(state,quest,step)?.copyText??'この用事の言葉は、まだコピーしていません。'));
   if(quest?.id==='PR-01'){
-   const memo=box('ミナの買い物メモ','きょうは郵便屋さんから、大切な知らせが届く日。メールを開いて、届いた言葉をこのメモへ残そう。');
-   if(step.id==='PR-01-002'){const paper=el('div','','max-height:230px;overflow:auto;border-top:1px dashed #b6c8ba;margin-top:10px');paper.append(text('持ち物：旅人の杖、空っぽの手帳袋。',true),el('div','道の先には、お店と港と空の島。まずは、この村の小さな用事を片づけよう。','padding:35px 0 55px;line-height:1.8;font-size:14px'),actionButton('今日の用事を開く'));memo.append(paper);handlesAction=true;}
-   else memo.append(box('今日の用事','郵便屋ミナからのメールを開く。合言葉をゲーム内コピーして、メモへ写して保存する。'));
-   body.append(memo);if(getPhoneGuideView(state,quest,step)?.pasted)body.append(box('メモの欄へ写した言葉',String(state.phoneState?.formDrafts?.['PR-01']?.introPhrase??'')));
-   if(state.phoneState?.mailById?.['intro-mail']?.read)body.append(box('読んだメールの控え','合言葉は、開いたメール本文で確かめられます。入力にはゲーム内コピーを使えます。'));
-  }
+   const guide=getPhoneGuideView(state,quest,step);
+   const memo=box('ミナの買い物メモ');
+   memo.className='intro-memo';
+   if(step.id==='PR-01-002'){
+    memo.append(text('ミナから大事なお知らせが届いたよ。まずは、今日の用事を見てみよう。'),actionButton('今日の用事を開く'));
+    handlesAction=true;
+   }else if(guide.pasted){
+    const stamp=el('strong',guide.finished?'保存済み':'下書き');
+    stamp.className='memo-state'+(guide.finished?' saved':'');
+    stamp.setAttribute('role','status');
+    memo.append(stamp,text('メールの合言葉',true),el('output',String(state.phoneState.formDrafts['PR-01'].introPhrase)));
+    if(step.id==='PR-01-011'){memo.append(actionButton(step.label));handlesAction=true;}
+   }else if(guide.copyText!==null){
+    memo.append(text('ゲーム内の一時メモ',true),el('strong',guide.copyText));
+   }else memo.append(text('今日の用事　ミナから届いたメールを開こう。合言葉をコピーして、このメモに写して保存しよう。'));
+   body.append(memo);
+  }else body.append(box('いまの依頼',quest?.title||'小さな一歩'),box('ゲーム内の一時メモ（コピーした言葉）',getPhoneGuideView(state,quest,step)?.copyText??'この用事の言葉は、まだコピーしていません。'));
  }
  if(!body.childNodes.length)return null;
  return {element:root,handlesAction};

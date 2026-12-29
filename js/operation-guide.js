@@ -54,11 +54,19 @@ export function mountOperationGuide({document:doc,phone,step,showInstruction=fal
   // Forms need room for the field label, the optional practice value and the
   // actual submit button. Reserve a line for the hint beside the real target.
   const group = target.closest?.('.action-group');
-  const receiptAction = (tag === 'BUTTON' || tag === 'LABEL') && (group?.querySelector?.('.market-slip') || group?.querySelector?.('.transfer-slip'));
-  const inline = group && (confirming || receiptAction || edit || tag === 'SELECT');
-  if (inline) {
-   placeInFlow(target, confirming || receiptAction ? 'above' : 'below', 'field');
+  if (group) {
+   placeInFlow(target, !confirming && (edit || tag === 'INPUT' || tag === 'SELECT') ? 'below' : 'above', 'field');
    marker.style.setProperty('--guide-arrow-left', '50%');
+   return;
+  }
+  // Navigation and venue tabs share a row. An absolute bubble above the
+  // button used to cover the letter, the code, or the preceding input.
+  if (target.before) {
+   const row=target.closest('.phone-nav, .extension-venue-tabs');
+   const anchor=row?.querySelector('button')??target;
+   placeInFlow(anchor,'above','controls');
+   const rect=target.getBoundingClientRect(),line=marker.getBoundingClientRect();
+   marker.style.setProperty('--guide-arrow-left',Math.round(clamp(rect.left+rect.width/2-line.left,10,line.width-10))+'px');
    return;
   }
   if (marker.hasAttribute?.('data-flow')) {

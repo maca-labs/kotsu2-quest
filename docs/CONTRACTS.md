@@ -166,3 +166,9 @@ points/cryptoの原文は処理型・画面・タブの判定にも使われて�
 通常のNPC会話のjournalには、完了した依頼の本人に報告したときだけ reportFor にその依頼IDを記録する。広場での案内や受注前の会話は null。LV-01の帰還ミッションは学者の家での本人への報告で完了する。既存セーブでこの項目がない会話には従来の章・NPC番号の判定を適用する。
 
 LD-01の本人報告も保存済みのNPC会話の reportFor を読む。村長の道案内や同じ家の別依頼では報告を完了しない。旧版の会話履歴は従来どおり読み込む。貸出の元本、利息、ゲーム内時計、工程ID、報酬は従来の契約に従う。
+
+## 道しるべ・腕試しの追加契約
+
+- schemaVersion、contentVersion、保存キー、報酬・本編工程IDは維持。STEP の recordKey と NPC の reportFor、reportKey を照合する。reportFor が null なら道案内。項目のない旧履歴だけ町・番号の従来判定を使う。
+- REVIEW_ACTION、REVIEW、BOSS で challengeVersion がない場合は従来定義を再生。正整数では挑戦番号で教材と候補順を固定する。RESTART_REVIEW ごとに次の番号へ進み、対象の入力と選択だけを消す。hintLevel は0〜3で、最大段階を確認記録に保存。空の objectiveEvidence は技能加算なし。
+- ポイ活の判断課題は js/points-challenge.js、資金の比較は js/money-challenge.js。decision の設問は金融処理を起こさない。章ボスは選択経路を固定し、復習とともに独立した状態を使用する。本編の台帳・時計・XPは動かさない。手帳の助言は端末内の既存 formDrafts に保存し、誤入力そのものは助言に複製しない。

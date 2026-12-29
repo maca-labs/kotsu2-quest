@@ -111,7 +111,7 @@ test('menu, navigation, and chapter hashes stay blocked during a saved escape an
  const c=screen(savedBattle());c.intros[0].options.onStart();c.advance(350);c.battleViews.at(-1).options.onAction('flee',c.state.rpg.battle.id,1);
  assert.equal(c.state.rpg.battle.status,'fled');assert.equal(c.ui.battleAnimating,true);
  c.location={hash:'#CH-5'};c.addEventListener=(_,handler)=>c.hashHandler=handler;
- for(const prefix of ['function nav(','function openAdventureMenu(',"addEventListener('hashchange'"]){const callback=source.split('\n').find(line=>line.startsWith(prefix));assert.ok(callback);vm.runInContext(callback,c);}
+ for(const prefix of ['function nav(','function openAdventureMenu(',"addEventListener('hashchange'"]){const callback=prefix==='function openAdventureMenu('?source.slice(source.indexOf(prefix),source.indexOf('function toggleGuide(')):source.split('\n').find(line=>line.startsWith(prefix));assert.ok(callback);vm.runInContext(callback,c);}
  c.nav('home');c.openAdventureMenu();c.hashHandler();assert.equal(c.ui.view,'combat');assert.equal(c.state.currentChapter,'CH-0');assert.equal(c.commands.length,1);
 });
 test('an unavailable visual controller falls back to the already-saved result without another action',()=>{

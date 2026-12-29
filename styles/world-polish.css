@@ -1,0 +1,122 @@
+/* Keep the pad in the same place when the remaining distance gets shorter. */
+.exploration-stage .world-controls-note {
+  white-space: pre-line;
+  min-height: 3em;
+  margin: 6px auto 4px;
+  line-height: 1.5;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+.exploration-stage .world-direction.recommended {
+  color: #193930;
+  background: #ffdf76;
+  border-color: #fff5be;
+  box-shadow: inset 0 -4px #c5983d, 0 0 0 2px #567263;
+  font-weight: 800;
+}
+.exploration-stage .world-direction.recommended .world-direction-arrow {color: inherit;}
+.exploration-stage .world-direction.recommended.held {
+  background: #ffe99c;
+  box-shadow: inset 0 2px #d8b660;
+}
+.exploration-stage .world-dpad .world-talk.long-label {
+  padding: 2px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.exploration-stage .trail-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+  padding: 3px 10px 9px;
+  max-width: 400px;
+  width: 100%;
+  margin-inline: auto;
+}
+.exploration-stage .trail-tools button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 700;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.exploration-stage .trail-switch {
+  background: #213e3d;
+  color: #dae7df;
+  border: 1px solid #a3baaf;
+}
+.exploration-stage .trail-switch[aria-pressed=true] {border-color: #e7c56d;color: #ffe6a0;}
+.exploration-stage .trail-jump {
+  color: #213e3d;
+  background: #fff0c8;
+  border: 1px solid #e4ce8d;
+  box-shadow: inset 0 -2px #bfab72;
+}
+.exploration-stage .trail-jump:hover {background: #ffdf83;}
+.exploration-stage .trail-tools button:focus-visible {outline: 3px solid white;outline-offset: 1px;}
+@media(min-width:800px) {
+  .exploration-stage:has(> .trail-tools) {grid-template-rows: 1fr auto auto;}
+  .exploration-stage:has(> .trail-tools) > .world-view {grid-row: 1 / 4;}
+  .exploration-stage .trail-tools {grid-template-columns: 1fr;gap: 6px;padding: 5px 15px 10px;}
+  .exploration-stage .world-controls-note {min-height: 4.5em;}
+}
+@media(max-width:799px) {
+  .exploring .exploration-objective .objective-copy strong {min-height: 3.1em;}
+  .exploration-stage .world-controls-note {max-width: 29em;}
+}
+@media(max-height:690px) and (max-width:799px) {
+  .exploration-stage .world-dpad {--pad-key: 46px;}
+  .exploration-stage .world-controls-note {margin-block: 3px 2px;font-size: 12px;}
+  .exploration-stage .trail-tools {padding-bottom: 5px;}
+  .exploration-stage .world-position-status {padding-block: 3px 4px;}
+}
+@media(max-width:360px) {
+  .exploration-stage .world-controls-note {font-size: 12px;}
+}
+/* Arrival names stay in the top border, clear of the hero and entrances. */
+.exploration-stage .place-arrival-banner {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  top: 0 !important;
+  padding: 2px 9px;
+  border-width: 1px;
+  border-radius: 0 0 5px 5px;
+  box-shadow: 0 2px 0 #132f3360;
+}
+.exploration-stage .place-arrival-banner strong {font-size: 14px;}
+@media(max-width:360px) {
+  .exploration-stage .place-arrival-banner small {display: none;}
+}
+
+/* Place confirmation where the player was looking, with both choices
+   reachable below the sticky game bar even on a short landscape screen. */
+.rpg-shop .rpg-gear-card, .rpg-shop .rpg-gear-commands button,
+.rpg-shop .rpg-purchase-confirm {scroll-margin-top: 72px;}
+.rpg-shop .rpg-gear-commands[hidden] {display: none;}
+.rpg-shop .rpg-gear-card:focus-visible, .rpg-shop .rpg-purchase-confirm:focus-visible {
+  outline: 3px solid #88682e;
+  outline-offset: 2px;
+}
+.rpg-shop .rpg-purchase-confirm {
+  gap: 6px;
+  padding: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: #fff5d5;
+}
+.rpg-shop .rpg-purchase-confirm h4, .rpg-shop .rpg-purchase-confirm p {margin: 0;line-height: 1.45;}
+.rpg-purchase-confirm .rpg-power-change {border-top: 1px solid #c9a862;padding-top: 5px;color: #24533e;}
+.rpg-purchase-actions {display: grid;grid-template-columns: repeat(2,minmax(0,1fr));gap: 8px;margin-top: 3px;}
+.rpg-purchase-actions .rpg-button {padding: 8px 4px;font-size: 14px;min-height: 46px;}
+@media(max-width:360px), (max-height:440px) {
+  .rpg-shop .rpg-purchase-confirm {padding: 8px;gap: 4px;}
+  .rpg-shop .rpg-purchase-confirm .rpg-small {font-size: 13px;}
+  .rpg-purchase-actions {gap: 5px;}
+}

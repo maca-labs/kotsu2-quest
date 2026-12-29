@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {createState, dispatch, activeStep, questState, totalXp} from '../js/engine.js';
 import {questById} from '../js/content.js';
 import {questBrief, getAdventure} from '../js/adventure.js';
-import {getStoryGuide} from '../js/story-guide.js';
+import {getStoryGuide,reportedToClient} from '../js/story-guide.js';
 
 const source = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const block = (first, after) => source.slice(source.indexOf('function ' + first + '('), source.indexOf('function ' + after + '('));
@@ -38,7 +38,7 @@ function portRoomAfter(id) {
   const ui = {room: {id: 'client', houseName: report.houseName, questId: id, client: report.client,
     recordKey: report.recordKey, position: {x: 4, y: 6}}};
   const env = {
-    questSlip: () => null,
+    reportedToClient,questSlip: () => null,
     ui, get state() {return state;}, document: {}, act, questById, questBrief, questState, getAdventure,
     storyGuide: () => getStoryGuide(state),
     h: (tag, attrs, ...children) => ({tag, attrs, children}), p: text => text,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderWorldControls} from '../js/world-controls.js';
 
-function fixture(){
+function fixture(getGuide){
  let time=0,next=0,under=null;
  const timers=new Map(),observers=[];
  class Target{
@@ -21,7 +21,7 @@ function fixture(){
  host.MutationObserver=class{constructor(fn){this.fn=fn;observers.push(this);}observe(){this.observing=true;}disconnect(){this.observing=false;}};
  const document=new Target('document');document.defaultView=host;document.documentElement=new Target('html');document.createElement=tag=>new Target(tag);document.elementFromPoint=()=>under;document.hidden=false;
  const moves=[];let talks=0,enabled=true;
- const controls=renderWorldControls({document,onMove:(dx,dy)=>moves.push([dx,dy]),onTalk:()=>talks++,canMove:()=>enabled});
+ const controls=renderWorldControls({document,onMove:(dx,dy)=>moves.push([dx,dy]),onTalk:()=>talks++,canMove:()=>enabled,getGuide:()=>getGuide?.(moves)});
  const pad=controls.element.children[0],button=name=>pad.children.find(n=>n.attributes['aria-label']===name||n.textContent===name);
  const advance=ms=>{const end=time+ms;while(true){const entries=[...timers].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at);if(!entries.length)break;const [id,item]=entries[0];timers.delete(id);time=item.at;item.fn();}time=end;};
  return {controls,pad,button,document,host,moves,timers,observers,advance,get talks(){return talks;},set under(value){under=value;},set enabled(value){enabled=value;}};
@@ -85,4 +85,28 @@ test('one touch crossing a map entrance cannot step again on the replacement pad
  f.host.emit('pointerup');down.emit('click',{detail:1});assert.deepEqual(f.moves,[[0,1]]);
  down.emit('pointerdown');f.host.emit('pointerup');down.emit('click',{detail:1});assert.deepEqual(f.moves,[[0,1],[0,1]]);
  down.emit('click',{detail:0});assert.equal(f.moves.length,3);next.destroy();
+});
+
+test('a guided hold stops at turns without losing the finger, even with a walkable square ahead',()=>{
+ const moves=[[1,0],[1,0],[0,1],[0,1],[-1,0]];
+ const f=fixture(history=>{const [dx,dy]=moves[history.length]??[];return {next:{dx,dy}};});
+ const right=f.button('右へ歩く'),down=f.button('下へ歩く'),left=f.button('左へ歩く');
+ assert.equal(right.classList.contains('recommended'),true);
+ right.emit('pointerdown');f.advance(1500);
+ assert.deepEqual(f.moves,moves.slice(0,2));assert.equal(f.timers.size,0);assert.equal(f.pad.capture,1);
+ assert.equal(down.attributes['aria-current'],'step');
+ f.under=right;f.pad.emit('pointermove');f.advance(500);assert.equal(f.moves.length,2);
+ f.under=down;f.pad.emit('pointermove');f.advance(1500);assert.deepEqual(f.moves,moves.slice(0,4));
+ assert.equal(left.classList.contains('recommended'),true);
+ f.under=left;f.pad.emit('pointermove');f.advance(500);
+ assert.deepEqual(f.moves,moves);f.host.emit('pointerup');f.controls.destroy();
+});
+
+test('keyboard holds pause at a turn and fresh presses or detours remain possible',()=>{
+ const f=fixture(moves=>({next:moves.length<2?{dx:1,dy:0}:{dx:0,dy:1}}));
+ for(let i=0;i<6;i++)f.controls.keyStep(1,0,i>0);
+ assert.deepEqual(f.moves,[[1,0],[1,0]]);
+ f.controls.keyStep(1,0,false);f.controls.keyStep(1,0,true);assert.equal(f.moves.length,4);
+ f.controls.stop();f.controls.keyStep(1,0,true);assert.equal(f.moves.length,4);
+ f.button('左へ歩く').emit('pointerdown');f.advance(550);assert.equal(f.moves.length,8);f.controls.destroy();
 });

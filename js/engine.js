@@ -1,3 +1,5 @@
+import {getPointsReview,getPointsBossTasks,validatePointsAction,applyPointsAction,validateScratchDescription} from './points-challenge.js';
+import {moneyReview,moneyBoss} from './money-challenge.js';
 import {initialRpgState,applyRpgCommand,getBattleStats,validRpgMap} from './rpg.js';
 import {quests,steps,chapters,bosses,objectives,questById,stepById,chapterById,equipmentById,modeUnlockConfig,contentEffect,crypto,points} from './content.js';
 import {initialScenarios,applyFinancialStep,validateFinancialState} from './finance.js';
@@ -43,6 +45,7 @@ export function activeStep(state){const qs=state.questStates[state.activeQuestKe
 export function chapterResumeKey(state,chapterId=state.currentChapter){const matches=key=>{const qs=state.questStates[key];return qs&&!qs.completed&&questById[qs.questId]?.chapterId===chapterId;};if(matches(state.activeQuestKey))return state.activeQuestKey;return Object.keys(state.questStates).find(matches)??null;}
 export function normalized(v){return String(v??'').normalize('NFKC').trim();}
 export function validateAction(step,value){
+ if(step.type==='input'&&(step.key==='description'||step.field==='description')&&typeof step.value==='string'&&step.value.includes('傷')&&normalized(value)!==normalized(step.value))return validateScratchDescription(step.value,value);
  if(['input','select'].includes(step.type)){
   if(step.value==='any'||step.value==='*'||step.acceptAny||step.acceptAnyChoice){if(!normalized(value))fail('練習用の候補を選ぼう。');if(step.choices?.length&&!step.choices.some(c=>normalized(typeof c==='object'?c.value:c)===normalized(value)))fail('表示された練習用候補から選ぼう。');return;}
   const expected=step.value;
@@ -55,7 +58,7 @@ function observeClock(s,now){if(!Number.isFinite(now)||now<0)fail('時計の値�
 function finishQuest(s,q,qs,now){qs.completed=true;qs.completedAtReal=now;reward(s,`quest:${q.id}:first`,q.extra?0:40);if(!q.extra&&qs.timedChallengeEnabled){if(qs.timeBonusStatus!=='clock-unverified'&&qs.acceptedAtReal<=now&&now<=qs.deadlineAtReal){reward(s,`time:${q.id}:first`,10);qs.timeBonusAwarded=true;qs.timeBonusStatus='awarded';}else if(qs.timeBonusStatus!=='clock-unverified')qs.timeBonusStatus='expired';}if(q.chapterId==='CH-0')obtain(s,chapterById['CH-0']?.equipment);}
 function guided(s,q,step){for(const [domain,map]of Object.entries(q.guidedObjectiveMap??{})){if(typeof map==='object')for(const [i,ids]of Object.entries(map))if((Array.isArray(ids)?ids:[ids]).includes(step.id))evidence(s,domain,i,'guided');}}
 export function bossTasks(state,id){const b=bosses.find(x=>x.chapterId===id);return b?.routeTasks?.[state.bossStates[id]?.routeId??state.selectedRoute]??b?.tasks??[];}
-export function bossAvailable(s,id,{legacyContent=false}={}){if(id==='hidden')return s.worldState.seals.length===6;if(!chapterAvailable(s,id)||id==='CH-0')return false;if(s.bossStates[id]?.completed)return true;if(id==='CH-6')return !!questState(s,'HY-EXIT')?.completed;return quests.filter(q=>q.chapterId===id&&!q.extra&&!q.extension&&!(legacyContent&&q.id.startsWith('FI-'))).every(q=>questState(s,q.id)?.completed);}
+export function bossAvailable(s,id,{legacyContent=false}={}){if(id==='hidden')return s.worldState.seals.length===6;if(!chapterAvailable(s,id)||id==='CH-0')return false;if(s.bossStates[id]?.completed)return true;if(id==='CH-6'){const fixed=s.bossStates[id]?.routeId;return fixed?!!(s.questStates['HY-EXIT:'+fixed]?.completed||questState(s,'HY-EXIT',fixed)?.completed):!!questState(s,'HY-EXIT')?.completed;}return quests.filter(q=>q.chapterId===id&&!q.extra&&!q.extension&&!(legacyContent&&q.id.startsWith('FI-'))).every(q=>questState(s,q.id)?.completed);}
 function bossDomain(id){return {'CH-1':'points','CH-2':'bankKyc','CH-3':'fx','CH-4':'cards','CH-5':'crypto_basics','CH-6':'crypto_exit'}[id];}
 function hiddenTasks(){return [
  {id:'H1',title:'小さな条件を見つける',instruction:'商品2,000円、割引100円、送料100円。対象金額を直そう。',fields:[{key:'eligible',label:'送料を除く対象金額（円）',type:'number',initialValue:2000,value:1900}]},
@@ -64,7 +67,49 @@ function hiddenTasks(){return [
  {id:'H4',title:'取引を終える',instruction:'新規取引1,000通貨に対し、500通貨を決済済み。残りを決済しよう。',fields:[{key:'close',label:'残りの決済数量（通貨）',type:'number',value:500}]},
  {id:'H5',title:'荷物の現在地',instruction:'ウォレット900、サービス内99。出金に使えるサービス内残高を入力しよう。',fields:[{key:'place',label:'サービス内の残高（Mock USDC）',type:'number',value:99}]},
  {id:'H6',title:'届いた記録を見る',instruction:'申請額99、費用1。受取明細の98と照合しよう。',fields:[{key:'received',label:'受取明細（Mock USDC）',type:'number',value:98}]}];}
-export function getBossTasks(s,id){return id==='hidden'?hiddenTasks():bossTasks(s,id);}
+export function reviewNumber(s,q){
+ const record=s.reviewStates[q.id];
+ if(record)return record.challengeVersion??0;
+ return 1+s.journal.filter(e=>e.command.type==='RESTART_REVIEW'&&e.command.id===q.id).length;
+}
+export function reviewFor(q,version){
+ if(!version)return q.reviewVariant;
+ return /^CH-[0-4]$/.test(q.chapterId)?getPointsReview(q,version):moneyReview(q,version);
+}
+export function getBossTasks(s,id,version=0){
+ if(id==='hidden')return hiddenTasks();
+ if(version&&/^CH-[1-4]$/.test(id))return getPointsBossTasks(id,version);
+ const tasks=bossTasks(s,id);
+ return version?moneyBoss(tasks,id,s.bossStates[id]?.routeId??s.selectedRoute,version):tasks;
+}
+function applyTrial(s,c,task,action,snapshot,boss){
+ if(c.challengeVersion && /^CH-[0-4]$/.test(boss?c.id:questById[c.id].chapterId)){
+  validatePointsAction(action,c.value,snapshot);
+  applyPointsAction(snapshot,action,c.value);
+  return;
+ }
+ const v=c.challengeVersion||boss?c.value:c.value??action.value;
+ validateAction(action,v);
+ if(action.decision)return;
+ if(boss)applyFinancialStep(s,action,v,{routeId:s.bossStates[c.id].routeId,bossId:c.id,boss:true,snapshot});
+ else{
+  crypto.applyReviewEffect?.(snapshot,action);
+  points.applyReviewEffect?.(snapshot,action,v);
+  applyExtensionReview(snapshot,action,v);
+ }
+}
+function checkAttempt(c,record){
+ const version=c.challengeVersion??0;
+ if(!Number.isSafeInteger(version)||version<0||version>10000||(record&&version!==(record.challengeVersion??0)))fail('前回の続きから開き直そう。');
+ if(c.hintLevel!=null&&(!Number.isInteger(c.hintLevel)||c.hintLevel<0||c.hintLevel>3))fail('ヒントの記録を読み取れません。');
+ return version;
+}
+function annotateTrial(record,c){
+ if(c.challengeVersion){
+  record.challengeVersion=c.challengeVersion;
+  record.hintLevel=Math.max(record.hintLevel??0,c.hintLevel??0);
+ }
+}
 export function dispatch(state,command,now=Date.now(),record=true,replayOptions={}){
  const replay=record==='replay';const s=replay?state:clone({...state,journal:[]});if(!replay)s.journal=[...state.journal];observeClock(s,now);const c=command.type?.startsWith('RPG_')?clone(command):command;
  if(s.rpg?.battle?.status==='active'&&!['RPG_BATTLE_ACTION','SETTINGS'].includes(c.type))fail('戦いを終えるか、にげるを選んでから次の用事へ進もう。');
@@ -76,13 +121,13 @@ export function dispatch(state,command,now=Date.now(),record=true,replayOptions=
  case 'NPC':{const n=Number((c.chapterId??s.currentChapter).slice(3));if(!Number.isInteger(c.index)||c.index<0||c.index>3||n<0||n>6)fail('町の人が見つかりません。');const id=`npc:${c.chapterId??s.currentChapter}:${c.index}:first`;const chapter=chapterById[c.chapterId??s.currentChapter];if(!chapterAvailable(s,chapter.id))fail('この町はまだ開いていません。');const topic=chapter.npcs?.[c.index]?.topicId??(c.index<3?`${chapter.npcId}:${c.index}:first-help`:null);if(topic)reward(s,`npc:${topic}:first`,3);if(!s.worldState.talked.includes(id))s.worldState.talked.push(id);break;}
  case 'SAVE_OFFER':s.phoneState.offerConditionsSavedAt=now;s.phoneState.offerConditionCard={id:'fx-offer-001',pair:'USDJPY',newQuantity:1000,fullClose:true,reward:300};break;
  case 'ACCEPT':{const q=questById[c.id];if(!q||!questAvailable(s,q,replayOptions))fail('先に依頼帳の前の用事を終えよう。');if(!s.worldState.talked.some(id=>id.startsWith(`npc:${q.chapterId}:`)))fail('町の人に話を聞いてから受注しよう。');if(q.offerCardRequired&&!Number.isFinite(s.phoneState.offerConditionsSavedAt))fail('先に案件の条件を開き、手帳に控えよう。');if(q.id.startsWith('HY-')&&q.id!=='HY-EXIT')s.selectedRoute={'HY-SPOT':'spot','HY-HLP':'hlp','HY-STAKE':'stake','HY-PERP':'perp'}[q.id];const key=stateKey(q,s.selectedRoute,s);let qs=s.questStates[key];if(!qs){const enabled=!!c.timed&&!q.extra&&q.timedChallenge?.enabled!==false&&s.settings.timeBonus;const hours=s.settings.durationHours;s.questStates[key]=qs={questId:q.id,routeId:s.selectedRoute,index:0,completedSteps:[],completed:false,acceptedAtReal:now,durationHoursAtAccept:hours,deadlineAtReal:now+hours*3600000,timedChallengeEnabled:enabled,timeBonusStatus:enabled?'active':'off',timeBonusAwarded:false};if(q.id==='HY-EXIT'&&s.selectedRoute==='journey'&&!questState(s,'CR-03')?.completed&&!replayOptions.legacyContent)qs.scenarioOverride='chapter6-journey';}s.activeQuestKey=key;if(qs.completed)fail('この依頼は達成済みです。条件を変えた確認課題を開けます。');s.phoneState.activeApp=stepById[q.stepIds[qs.index]]?.appId??'home';if(q.id.startsWith('HY-')&&q.id!=='HY-EXIT')s.selectedRoute={'HY-SPOT':'spot','HY-HLP':'hlp','HY-STAKE':'stake','HY-PERP':'perp'}[q.id];break;}
- case 'STEP':{const step=activeStep(s);if(!step||step.id!==c.id)fail('画面が更新されています。今の工程を開き直そう。');validateAction(step,c.value??step.value);const qs=s.questStates[s.activeQuestKey],q=questById[qs.questId];if(q.id==='FX-02'&&!Number.isFinite(s.phoneState.offerConditionsSavedAt))fail('先に案件の条件を手帳に控えよう。');const context={routeId:qs.routeId??s.selectedRoute,scenarioOverride:qs.scenarioOverride,quest:q};applyFinancialStep(s,step,c.value??step.value,context);contentEffect(s,step,c.value??step.value,context);if(step.field&&['input','select'].includes(step.type))s.phoneState.formDrafts[`${q.scenarioId}:${step.field}`]=c.value;if(step.id==='CR-04-S018'&&['journey','spot','hlp','stake','perp'].includes(c.value))s.selectedRoute=c.value;qs.completedSteps.push(step.id);qs.index++;reward(s,`step:${step.id}`,2);guided(s,q,step);if(qs.index===q.stepIds.length)finishQuest(s,q,qs,now);break;}
+ case 'STEP':{const step=activeStep(s);if(!step||step.id!==c.id)fail('画面が更新されています。今の工程を開き直そう。');if(c.recordKey!=null&&c.recordKey!==s.activeQuestKey)fail('今回の依頼を開き直そう。');validateAction(step,c.value??step.value);const qs=s.questStates[s.activeQuestKey],q=questById[qs.questId];if(q.id==='FX-02'&&!Number.isFinite(s.phoneState.offerConditionsSavedAt))fail('先に案件の条件を手帳に控えよう。');const context={routeId:qs.routeId??s.selectedRoute,scenarioOverride:qs.scenarioOverride,quest:q};applyFinancialStep(s,step,c.value??step.value,context);contentEffect(s,step,c.value??step.value,context);if(step.field&&['input','select'].includes(step.type))s.phoneState.formDrafts[`${q.scenarioId}:${step.field}`]=c.value;if(step.id==='CR-04-S018'&&['journey','spot','hlp','stake','perp'].includes(c.value))s.selectedRoute=c.value;qs.completedSteps.push(step.id);qs.index++;reward(s,`step:${step.id}`,2);guided(s,q,step);if(qs.index===q.stepIds.length)finishQuest(s,q,qs,now);break;}
  case 'UNTIMED':{const qs=s.questStates[c.key??s.activeQuestKey];if(!qs)fail('依頼がありません。');qs.timedChallengeEnabled=false;qs.timeBonusStatus='off';break;}
  case 'ROUTE':if(!['journey','spot','hlp','stake','perp'].includes(c.route))fail('経路が違います。');s.selectedRoute=c.route;break;
- case 'BOSS':{const id=c.id;if(!bossAvailable(s,id,replayOptions))fail('依頼の結果を確認すると、章の試練が開くよ。');const b=s.bossStates[id]??={index:0,actionIndex:0,routeId:s.selectedRoute,completed:false,snapshots:{}};if(b.completed)break;const ts=getBossTasks(s,id),task=ts[b.index];if(!task||task.id!==c.taskId)fail('今の確認課題を開き直そう。');if(task.actions?.length){const action=task.actions[b.actionIndex];if(action.id!==c.actionId)fail('今の操作を確認しよう。');validateAction(action,c.value);applyFinancialStep(s,action,c.value,{routeId:b.routeId,bossId:id,boss:true,snapshot:b.snapshots});b.actionIndex++;if(b.actionIndex<task.actions.length)break;}else for(const f of task.fields??[])validateAction({...f,type:f.type==='select'?'select':'input',field:f.label},c.values?.[f.key]);const d=bossDomain(id);if(task.objectiveEvidence?.length){for(const e of task.objectiveEvidence)evidence(s,e.domain,e.objectiveIndex,'transfer');}else if(d)evidence(s,d,b.index,'transfer');b.index++;b.actionIndex=0;if(b.index===ts.length){b.completed=true;if(id==='hidden'){reward(s,'boss:hidden:first',100);obtain(s,equipmentById['rainbow-oath']);}else{reward(s,`boss:${id}:first`,50);if(!s.worldState.seals.includes(id))s.worldState.seals.push(id);obtain(s,chapterById[id]?.equipment);}}break;}
- case 'RESTART_REVIEW':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed||!q.reviewVariant?.tasks?.length)fail('初回の依頼を終えてから確認しよう。');delete s.reviewStates[q.id];break;}
- case 'REVIEW_ACTION':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed)fail('初回の依頼を終えてから確認しよう。');const rv=q.reviewVariant,ts=rv?.tasks;if(!ts?.length)fail('確認課題がありません。');const rs=s.reviewStates[q.id]??={index:0,actionIndex:0,snapshot:clone(rv.initialSnapshot??{}),completed:false,variantId:rv.id};if(rs.completed)break;const task=ts[rs.index],action=task.actions?.[rs.actionIndex]??task;if(task.id!==c.taskId||action.id!==c.actionId)fail('今の確認課題を開き直そう。');validateAction(action,c.value??action.value);crypto.applyReviewEffect?.(rs.snapshot,action);points.applyReviewEffect?.(rs.snapshot,action,c.value??action.value);applyExtensionReview(rs.snapshot,action,c.value??action.value);rs.actionIndex++;if(task.actions&&rs.actionIndex<task.actions.length)break;if(q.id!=='LV-01'||extensionReviewConditionsChanged(s,rs.snapshot)){if(task.objectiveEvidence?.length){for(const e of task.objectiveEvidence)evidence(s,e.domain,e.objectiveIndex,'transfer');}else evidence(s,task.domain??(q.partId==='intro'?'smartphone':q.domain),task.objectiveIndex??rs.index,'transfer');}rs.index++;rs.actionIndex=0;if(rs.index===ts.length)rs.completed=true;break;}
- case 'REVIEW':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed)fail('初回の依頼を終えてから確認しよう。');const rv=q.reviewVariant;const fields=rv?.fields??[];if(!fields.length)fail('章ボスから条件の違う確認課題へ進めるよ。');for(const f of fields)validateAction({...f,type:'input',field:f.label},c.values?.[f.key]);s.reviewStates[q.id]={completed:true,variantId:rv.id??`${q.id}-variant`};for(const [domain,map]of Object.entries(q.guidedObjectiveMap??{}))for(const i of Object.keys(map))evidence(s,domain,i,'transfer');break;}
+ case 'BOSS':{const id=c.id;if(!bossAvailable(s,id,replayOptions))fail('依頼の結果を確認すると、章の試練が開くよ。');const version=checkAttempt(c,s.bossStates[id]);const b=s.bossStates[id]??={index:0,actionIndex:0,routeId:s.selectedRoute,completed:false,snapshots:{}};if(b.completed)break;annotateTrial(b,c);const ts=getBossTasks(s,id,version),task=ts[b.index];if(!task||task.id!==c.taskId)fail('今の確認課題を開き直そう。');if(task.actions?.length){const action=task.actions[b.actionIndex];if(action.id!==c.actionId)fail('今の操作を確認しよう。');applyTrial(s,c,task,action,b.snapshots,true);b.actionIndex++;if(b.actionIndex<task.actions.length)break;}else for(const f of task.fields??[])validateAction({...f,type:f.type==='select'?'select':'input',field:f.label},c.values?.[f.key]);const d=bossDomain(id);if(task.objectiveEvidence?.length){for(const e of task.objectiveEvidence)evidence(s,e.domain,e.objectiveIndex,'transfer');}else if(d&&(!version||!task.objectiveEvidence))evidence(s,d,b.index,'transfer');b.index++;b.actionIndex=0;if(b.index===ts.length){b.completed=true;if(id==='hidden'){reward(s,'boss:hidden:first',100);obtain(s,equipmentById['rainbow-oath']);}else{reward(s,`boss:${id}:first`,50);if(!s.worldState.seals.includes(id))s.worldState.seals.push(id);obtain(s,chapterById[id]?.equipment);}}break;}
+ case 'RESTART_REVIEW':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed||(!q.reviewVariant?.tasks?.length&&!q.reviewVariant?.fields?.length))fail('初回の依頼を終えてから確認しよう。');delete s.reviewStates[q.id];break;}
+ case 'REVIEW_ACTION':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed)fail('初回の依頼を終えてから確認しよう。');const version=checkAttempt(c,s.reviewStates[q.id]),rv=reviewFor(q,version),ts=rv?.tasks;if(!ts?.length)fail('確認課題がありません。');const rs=s.reviewStates[q.id]??={index:0,actionIndex:0,snapshot:clone(rv.initialSnapshot??{}),completed:false,variantId:rv.id};if(rs.completed)break;const task=ts[rs.index],action=task.actions?.[rs.actionIndex]??task;if(task.id!==c.taskId||action.id!==c.actionId)fail('今の確認課題を開き直そう。');annotateTrial(rs,c);applyTrial(s,c,task,action,rs.snapshot,false);rs.actionIndex++;if(task.actions&&rs.actionIndex<task.actions.length)break;if(q.id!=='LV-01'||extensionReviewConditionsChanged(s,rs.snapshot)){if(task.objectiveEvidence?.length){for(const e of task.objectiveEvidence)evidence(s,e.domain,e.objectiveIndex,'transfer');}else if(!version||!task.objectiveEvidence)evidence(s,task.domain??(q.partId==='intro'?'smartphone':q.domain),task.objectiveIndex??rs.index,'transfer');}rs.index++;rs.actionIndex=0;if(rs.index===ts.length)rs.completed=true;break;}
+ case 'REVIEW':{const q=questById[c.id];if(!q||!questState(s,q.id)?.completed)fail('初回の依頼を終えてから確認しよう。');const version=checkAttempt(c,s.reviewStates[q.id]),rv=reviewFor(q,version);if(version&&s.reviewStates[q.id]?.completed)break;const fields=rv?.fields??[];if(!fields.length)fail('章ボスから条件の違う確認課題へ進めるよ。');for(const f of fields)validateAction({...f,type:'input',field:f.label},c.values?.[f.key]);s.reviewStates[q.id]={completed:true,variantId:rv.id??`${q.id}-variant`};if(version){annotateTrial(s.reviewStates[q.id],c);for(const e of rv.objectiveEvidence??[])evidence(s,e.domain,e.objectiveIndex,'transfer');break;}for(const [domain,map]of Object.entries(q.guidedObjectiveMap??{}))for(const i of Object.keys(map))evidence(s,domain,i,'transfer');break;}
  case 'EQUIP':{if(s.rpg?.battle?.status==='active')fail('装備は戦いの前に整えよう。');const e=equipmentById[c.id];if(!e||!s.inventory.includes(c.id))fail('まだ持っていない装備です。');s.equippedItems[e.slot]=c.id;if(e.slot==='weapon'&&s.rpg)s.rpg.equipped.weapon=null;if(s.rpg)s.rpg.hp=Math.min(s.rpg.hp,getBattleStats(s).maxHp);break;}
  case 'RPG_TRAVEL':case 'RPG_BATTLE_START':case 'RPG_FIELD_START':case 'RPG_BATTLE_ACTION':case 'RPG_BUY':case 'RPG_EQUIP':case 'RPG_REST':applyRpgCommand(s,c);break;
  case 'SETTINGS':for(const [k,v]of Object.entries(c.values??{})){if(!(k in s.settings))fail('設定の項目が違います。');if(k==='durationHours'){if(!Number.isFinite(v)||v<1||v>168)fail('時間は1〜168の間にしよう。');}else if(k==='volume'){if(!Number.isFinite(v)||v<0||v>1)fail('音量は0〜1です。');}else if(typeof v!=='boolean')fail('設定値が違います。');s.settings[k]=v;}break;

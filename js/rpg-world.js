@@ -107,30 +107,88 @@ const worldDirections=Object.freeze([
  {dx:0,dy:-1,arrow:'↑',label:'上'}, {dx:0,dy:1,arrow:'↓',label:'下'}
 ].map(Object.freeze));
 
-/** Next actual d-pad move on a shortest path to one world-map entrance. */
-export function getWorldWalkStep(location,targetMapId){
- const map=getRpgMap(location?.mapId);
- if(map?.id!=='world'||!passable(map,location.x,location.y))return null;
- const target=map.features.find(feature=>feature.targetMapId===targetMapId);
- if(!target||location.x===target.x&&location.y===target.y)return null;
- const queue=[{location,first:null}],seen=new Set([location.y*map.width+location.x]);
- const leavingDesert=isDesert(location);
+// A single shortest-path search underlies the text, the gold trail and the
+// d-pad. Keep the same tie-break at each step so a promised turn stays put.
+export function findWalkingPath(start,goal,canEnter){
+ if(!start||!goal||!Number.isInteger(start.x)||!Number.isInteger(start.y))return null;
+ const queue=[{x:start.x,y:start.y}],seen=new Set([start.x+','+start.y]);
  for(let index=0;index<queue.length;index++){
   const node=queue[index];
+  if(node.x===goal.x&&node.y===goal.y){
+   const path=[];
+   for(let n=node;n.parent;n=n.parent)path.push(n.direction);
+   return path.reverse();
+  }
   for(const direction of worldDirections){
-   const step=stepRpgMap(node.location,direction.dx,direction.dy);
-   if(!step.moved)continue;
-   const first=node.first??direction;
-   if(step.transition?.mapId===targetMapId)return first;
-   // A different entrance takes the player off this map. The desert is an optional encounter.
-   if(step.transition||!leavingDesert&&isDesert(step.location))continue;
-   const key=step.location.y*map.width+step.location.x;
-   if(seen.has(key))continue;
-   seen.add(key);
-   queue.push({location:step.location,first});
+   const x=node.x+direction.dx,y=node.y+direction.dy,key=x+','+y;
+   if(seen.has(key)||!canEnter(x,y))continue;
+   seen.add(key);queue.push({x,y,parent:node,direction});
   }
  }
  return null;
+}
+
+export function describeWalkingPath(name,path){
+ if(!path?.length)return null;
+ const segments=[];
+ for(const step of path){
+  const last=segments.at(-1);
+  if(last&&last.dx===step.dx&&last.dy===step.dy)last.count++;
+  else segments.push({...step,count:1});
+ }
+ const next=path[0],count=segments[0].count;
+ const text=`${name}へ　${next.arrow} ${next.label}へ${count}歩`+(segments[1]?`　次は${segments[1].label}`:'');
+ const directions=segments.map(s=>s.label+s.count+'歩').join(' → ');
+ return {name,path,next,count,segments,text,directions};
+}
+
+function pathToFeature(location,target){
+ const map=getRpgMap(location?.mapId);
+ if(!map||!target||!passable(map,location.x,location.y))return null;
+ // Other towns, exits and encounters consume the move and prevent following
+ // a route through them. Never lead someone into the optional desert.
+ const obstacles=new Set(map.features.filter(f=>f!==target).map(f=>f.y*map.width+f.x));
+ const leavingDesert=isDesert(location);
+ return findWalkingPath(location,target,(x,y)=>passable(map,x,y)&&
+  !obstacles.has(y*map.width+x)&&(leavingDesert||map.tiles[y][x]!=='S'));
+}
+
+/** Next actual d-pad move on a shortest path to one world-map entrance. */
+export function getWorldWalkStep(location,targetMapId){
+ if(location?.mapId!=='world')return null;
+ const target=getRpgMap('world').features.find(f=>f.targetMapId===targetMapId);
+ return pathToFeature(location,target)?.[0]??null;
+}
+
+export function getExpeditionWalkGuide(location,state,gateChapter){
+ const map=getRpgMap(location?.mapId),record=state.questStates?.[state.activeQuestKey];
+ const q=questById[record?.questId];
+ if(!map||!q||isDesert(location))return null;
+ if(map.id==='world'){
+  const targetId=(record.completed?'town:':'cave:')+q.chapterId;
+  const target=map.features.find(f=>f.targetMapId===targetId);
+  return target?describeWalkingPath((record.completed?'報告に':'')+target.label,pathToFeature(location,target)):null;
+ }
+ const gate=gateChapter===map.chapterId&&!record.completed;
+ if(!gate&&!record.completed&&q.chapterId===map.chapterId)return null;
+ const target=map.features.find(f=>gate?f.mainGate:f.type==='exit');
+ return describeWalkingPath(gate?'奥の門番':'洞窟の出口',pathToFeature(location,target));
+}
+
+// Draw on the ground before the people. The last square is already a door,
+// gate, monster or entrance, so its own artwork marks the destination.
+export function drawWalkingTrail(c,start,route,camera={x:0,y:0}){
+ if(!route)return;
+ let x=start.x-camera.x,y=start.y-camera.y;
+ for(let i=0;i<route.path.length-1;i++){
+  const step=route.path[i];x+=step.dx;y+=step.dy;
+  if(x<0||x>=25||y<0||y>=18)continue;
+  const next=route.path[i+1],turn=step.dx!==next.dx||step.dy!==next.dy,size=turn?10:7;
+  const px=x*16+8-Math.floor(size/2),py=y*16+8-Math.floor(size/2);
+  c.fillStyle='#173b35';c.fillRect(px,py,size,size);
+  c.fillStyle='#ffdf67';c.fillRect(px+1,py+1,size-2,size-2);
+  if(turn){c.fillStyle='#365851';c.fillRect(px+3,py+3,4,4);}
+ }
 }
 
 export function nearbyRpgFeature(location){
@@ -151,7 +209,7 @@ function featureArt(c,feature,x,y,palette){
  }
 }
 /** Draw only. Returns the exact camera also used for map hit testing. */
-export function renderRpgMap(canvas,state,location,gateChapter){
+export function renderRpgMap(canvas,state,location,gateChapter,showGuide=true){
  const map=getRpgMap(location?.mapId),camera=getRpgCamera(location);if(!map||!camera)return null;
  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,canvas.width,canvas.height);
  const scaleX=canvas.width/400,scaleY=canvas.height/288;c.save();c.scale(scaleX,scaleY);
@@ -166,6 +224,7 @@ export function renderRpgMap(canvas,state,location,gateChapter){
   else if(tile==='B'){c.fillStyle='#dac08c';c.fillRect(px,py+2,16,2);c.fillRect(px,py+11,16,2);}
   else{c.fillStyle=tile==='='?'#b39e75':p.light;c.fillRect(px+3,py+11,4,1);c.fillRect(px+10,py+5,2,2);}
  }
+ if(showGuide)drawWalkingTrail(c,location,getExpeditionWalkGuide(location,state,gateChapter),camera);
  if(map.id==='world'){
   const sx=(desertArea.sign.x-camera.x)*16,sy=(desertArea.sign.y-camera.y)*16;
   if(sx>=-110&&sx<400&&sy>=-32&&sy<320){
@@ -180,7 +239,7 @@ export function renderRpgMap(canvas,state,location,gateChapter){
    c.fillStyle='#ffe7a0';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText('門番',x+8,y-12);c.textAlign='start';
    c.fillRect(x+4,y-8,9,2);c.fillRect(x+6,y-6,5,2);c.fillRect(x+8,y-4,1,2);
   }
-  if(feature.type==='cave'&&feature.chapterId===activeChapter){
+  if(showGuide&&feature.type==='cave'&&feature.chapterId===activeChapter){
   c.fillStyle='#f6cf78';c.fillRect(x-8,y-8,33,2);c.fillRect(x-8,y+21,33,2);c.fillRect(x-8,y-8,2,31);c.fillRect(x+23,y-8,2,31);c.fillRect(x+22,y-21,2,13);c.fillRect(x+24,y-21,11,7);
  }}
  const visualEquipment={...(state.equippedItems??{}),...(state.rpg?.equipped?.weapon?{weapon:state.rpg.equipped.weapon}:{}),...(state.rpg?.equipped?.armor?{shield:state.rpg.equipped.armor}:{})};
@@ -196,5 +255,5 @@ export function drawTownTravelFeatures(canvas,state={}){
  c.fillStyle='#4c3c32';c.fillRect(x-6,y,12,16);c.fillStyle='#edd18d';c.fillRect(x+3,y+7,2,2);
  c.fillStyle='#b7a172';c.fillRect(184,256,32,32);c.fillStyle='#f5d78c';c.fillRect(198,263,4,15);c.fillRect(193,273,14,3);c.fillRect(196,276,8,4);
  c.font='10px sans-serif';c.textAlign='center';c.fillStyle='#243f38';c.fillRect(x-36,y-17,72,13);c.fillStyle='#fff0c2';c.fillText('武器・防具店',x,y-7);
- c.fillStyle='#243f38';c.fillRect(222,269,59,14);c.fillStyle='#fff0c2';c.fillText('世界へ ↓',251,280);c.textAlign='start';
+ c.fillStyle='#243f38';c.fillRect(222,272,78,15);c.fillStyle='#fff0c2';c.fillText('南門・世界へ ↓',261,283);c.textAlign='start';
 }

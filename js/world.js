@@ -2,6 +2,7 @@ import {getChapterChanges,tavernAdvisorNames} from './adventure.js';
 import {getTownLayout,townTile} from './towns.js';
 import {chapterById} from './content.js';
 import {drawWalkingCharacter, townNpcName} from './character-art.js';
+import {reportedToClient} from './story-guide.js';
 
 export const npcPositions=getTownLayout('CH-0').npcs;
 export function getTownNpcPositions(chapterId='CH-0'){return getTownLayout(chapterId).npcs;}
@@ -186,6 +187,42 @@ function harborShip(c){
  for(let i=0;i<10;i++){p(10-i,15+i*3,1,3,'#988363');p(52+i*2,15+i*3,1,3,'#9e9170');}
  p(21,42,11,5,'#786853');p(22,42,9,2,'#d6ba80');
 }
+
+function harborPlaque(c,label){
+ const p=sceneryBrush(c,295,195);
+ for(const x of [6,57]){p(x,0,2,13,'#6d4a36');p(x+1,0,1,12,'#e5ba65');}
+ p(0,10,66,22,'#4f352d');p(2,12,62,18,'#ffe28d');p(4,14,58,14,'#963f2a');
+ for(const x of [4,59])p(x,20,3,3,'#ffe090');
+ c.fillStyle='#fff5d2';c.font='bold 12px sans-serif';c.textAlign='center';
+ c.fillText(label,328,220);c.textAlign='start';
+}
+
+function packingBoards(c,layout){
+ // Show the new stock at the market and a second bundle by Shino's door.
+ const client=layout.buildings.find(b=>b.id==='client');
+ const x=layout.landmark.x*16+36,y=layout.landmark.y*16+18;
+ for(const [left,top] of [[x,y+11],[(client.x+client.w)*16-28,client.door.y*16-3]]){
+  const p=sceneryBrush(c,left,top);
+  for(let i=3;i>=0;i--){
+   const at=i*3;
+   p(i%2,at,23,8,'#73513a');p(i%2+1,at+1,21,5,'#f9dfa0');p(i%2+1,at+5,21,1,'#c69358');
+  }
+  p(8,0,5,16,'#b35147');p(9,0,2,16,'#e6825f');p(7,3,7,3,'#a74237');
+ }
+ const p=sceneryBrush(c,x+24,y);
+ p(0,0,30,19,'#684132');p(2,2,26,15,'#ffebae');p(12,19,4,9,'#83533a');
+ c.fillStyle='#693933';c.font='bold 12px sans-serif';c.fillText('台紙',x+27,y+14);
+}
+
+function returnedCart(c,layout){
+ const shop=layout.buildings.find(b=>b.id==='client');
+ const p=sceneryBrush(c,(shop.x+shop.w)*16-34,shop.y*16+4);
+ p(1,7,27,9,'#60432d');p(2,8,25,5,'#d69552');p(26,7,5,2,'#785138');
+ for(const x of [4,17]){
+  p(x,13,8,8,'#513d32');p(x+2,15,4,4,'#dabb6a');
+  p(x-1,0,10,9,'#91562f');p(x,1,8,7,'#ffdc77');p(x+3,1,2,7,'#b5693c');
+ }
+}
 function townScenery(c,layout,ch,colors){
  for(let y=0;y<18;y++)for(let x=0;x<25;x++){
   const px=x*16,py=y*16,t=layout.tiles[y][x],p=sceneryBrush(c,px,py);
@@ -236,7 +273,7 @@ function townScenery(c,layout,ch,colors){
 // Only immutable terrain is cached. People, chapter rewards and destination
 // flags are read from the current state every time someone walks.
 const sceneryLayers=new WeakMap();
-export function renderWorld(canvas,state,{preview=false}={}){
+export function renderWorld(canvas,state,{preview=false,decorate}={}){
  const layout=getTownLayout(state.currentChapter),ch=Number(layout.chapterId.slice(3)),c=canvas.getContext('2d');
  c.imageSmoothingEnabled=false;c.clearRect(0,0,400,288);
  if(canvas.ownerDocument&&typeof c.drawImage==='function'){
@@ -251,20 +288,36 @@ export function renderWorld(canvas,state,{preview=false}={}){
  // Development stays on solid building footprints, away from walking routes.
  changes.forEach((change,i)=>{const b=layout.buildings[i%layout.buildings.length],xx=b.x*16+5+(Math.floor(i/layout.buildings.length)%4)*8,yy=(b.y+b.h)*16-7;c.fillStyle=['#f2c776','#a7d6ad','#c1b1dc'][i%3];c.fillRect(xx,yy,5,5);if(/bridge|dock|route/.test(change.kind)){c.fillStyle='#f3d791';c.fillRect(b.x*16+4,b.y*16+4,b.w*16-8,2);}if(/postbox|noticeboard/.test(change.kind)){c.fillStyle='#b97654';c.fillRect(b.x*16+3,b.y*16+29,9,10);c.fillStyle='#eed8a4';c.fillRect(b.x*16+5,b.y*16+32,5,2);}});
  const kinds=new Set(changes.map(item=>item.kind)),courseSigns=[];
+ // Finishing the phone operation is distinct from bringing the news back.
+ // Both conditions come from the saved records, outside the scenery cache.
+ if(ch===3){
+  if(kinds.has('harbor-open')&&reportedToClient(state,'FX-03'))harborPlaque(c,'出港');
+  else if((kinds.has('harbor-sign')&&reportedToClient(state,'FX-01'))||
+   (kinds.has('boat-ready')&&reportedToClient(state,'FX-02')))harborPlaque(c,'出港準備');
+ }
+ if(ch===4&&kinds.has('market-light')&&reportedToClient(state,'TC-02'))packingBoards(c,layout);
+ if(ch===6&&kinds.has('lending-clock')&&state.financialScenarios?.['lending-lab']?.data.status==='received')returnedCart(c,layout);
  if(ch===5){if([...kinds].some(k=>k.startsWith('domestic-')))courseSigns.push(['account-gate',kinds.has('domestic-open')]);if([...kinds].some(k=>k.startsWith('dealer-')))courseSigns.push(['dealer-scales',kinds.has('dealer-ledger')]);if([...kinds].some(k=>/board|market-history/.test(k)))courseSigns.push(['limit-board',kinds.has('limit-complete-board')]);}
  if(ch===6){if([...kinds].some(k=>k.startsWith('lending-')))courseSigns.push(['lending-clock',kinds.has('lending-returned')]);if([...kinds].some(k=>k.startsWith('leverage-')))courseSigns.push(['leverage-sails',kinds.has('leverage-return')]);}
  courseSigns.forEach(([kind,complete],i)=>{const b=layout.buildings[i%layout.buildings.length];c.save();c.translate(b.x*16+20,b.y*16+17);c.scale(.5,.5);drawCourseLandmark(c,kind,0,0,complete);c.restore();});
  const shop=layout.buildings.find(b=>b.id==='shop');if(shop)drawChest(c,shop.x*16+4,shop.y*16+5,state.worldState.seals.includes(layout.chapterId));if(state.worldState.seals.includes(layout.chapterId)&&shop){const xx=shop.x*16+shop.w*16-9,yy=shop.y*16+6;c.fillStyle='#705740';c.fillRect(xx,yy,2,21);c.fillStyle='#e5bd6e';c.fillRect(xx-12,yy,12,9);c.fillStyle='#fff0b6';c.fillRect(xx-9,yy+2,3,4);}
+ // Entrances, signs and breadcrumbs are ground layers. They must never cut
+ // across the player's head at a house or boots on the southern threshold.
+ decorate?.(c);
  layout.npcs.forEach(([x,y],i)=>{
   drawWalkingCharacter(c,x*16,y*16-9,townNpcName(chapterById[layout.chapterId],i));
   if(!preview){c.fillStyle='#ffe3a0';c.fillRect(x*16+7,y*16-17,2,4);c.fillRect(x*16+7,y*16-11,2,1);}
  });
  if(!preview)drawPerson(c,state.worldState.x*16,state.worldState.y*16-9,state.avatar,state.worldState.direction,state.worldState.walkFrame??0,state.equippedItems);
 }
+export function canWalkTown(chapterId,x,y){
+ return x>=1&&x<=23&&y>=1&&y<=16&&!['water','tree','house','fountain'].includes(mapTile(chapterId,x,y))&&
+  !getTownNpcPositions(chapterId).some(([nx,ny])=>nx===x&&ny===y);
+}
 export function move(state,dx,dy){
  if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1)return false;
- const x=state.worldState.x+dx,y=state.worldState.y+dy;state.worldState.direction=dy>0?0:dx<0?1:dy<0?2:3;const t=mapTile(state.currentChapter,x,y);
- if(x<1||x>23||y<1||y>16||['water','tree','house','fountain'].includes(t)||getTownNpcPositions(state.currentChapter).some(([nx,ny])=>nx===x&&ny===y))return false;
+ const x=state.worldState.x+dx,y=state.worldState.y+dy;state.worldState.direction=dy>0?0:dx<0?1:dy<0?2:3;
+ if(!canWalkTown(state.currentChapter,x,y))return false;
  state.worldState.x=x;state.worldState.y=y;state.worldState.walkFrame=((state.worldState.walkFrame??0)+1)%3;return true;
 }
 export function drawChest(c,x,y,opened=false){c.fillStyle='#4a3b37';c.fillRect(x,y+4,18,13);c.fillStyle='#b87545';c.fillRect(x+1,y+5,16,10);c.fillStyle='#f1c56b';c.fillRect(x+1,y+5,16,2);c.fillRect(x+3,y+5,2,11);c.fillRect(x+13,y+5,2,11);c.fillRect(x+8,y+8,3,4);if(opened){c.fillStyle='#d69752';c.fillRect(x,y-2,18,5);c.fillStyle='#f5dfa0';c.fillRect(x+4,y+1,10,4);}}

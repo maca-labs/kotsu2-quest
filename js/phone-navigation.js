@@ -10,3 +10,20 @@ export function phoneAppName(id,questId){
  return homeAppNames[id];
 }
 export function getPhoneHomeApps(quest,step){const chapter=Number(quest?.chapterId?.slice(3))||0,wanted=getStepOpenAppId(step);return Object.entries(homeAppNames).filter(([id])=>id===wanted||(!(['bank','fx','market'].includes(id)&&chapter<({bank:2,fx:3,market:4}[id]))&&!(['wallet','hyper'].includes(id)&&quest?.partId!=='crypto')&&!(id==='gift'&&chapter<1)&&!(id==='points'&&chapter<1))).map(([id])=>[id,phoneAppName(id,quest?.id)]);}
+
+// Both phones have the same controls, but the review has its own action handler.
+export function renderPhoneNavigation(doc,onNavigate,target=null){
+ const nav=doc.createElement('nav');
+ nav.className='phone-nav';
+ nav.setAttribute('aria-label','練習スマホのナビゲーション');
+ for(const [id,label] of [['back','‹ 戻る'],['home','⌂ ホーム'],['switcher','▢ アプリ切替']]){
+  const button=doc.createElement('button');
+  button.type='button';
+  button.textContent=label;
+  button.setAttribute('data-phone-nav',id);
+  if(id===target)button.setAttribute('data-guide-target','true');
+  button.addEventListener('click',()=>onNavigate(id));
+  nav.append(button);
+ }
+ return nav;
+}

@@ -34,6 +34,16 @@ export function renderPhoneGuide({document:doc,state,quest,step}){
  const copy=node('p',view.copyMessage,'phone-copy-content');
  if(view.copyText!==null)copy.append(node('strong',view.copyText));
  const details=node('details','','phone-copy-details');details.append(node('summary','コピーのやり方・戻る先'),node('p',view.summary));for(const text of view.details)details.append(node('p',text));
- if(view.finished){details.append(flow,copy);root.append(details);}else root.append(flow,copy,details);
+ // Keep the source, destination and the safe-copy explanation available
+ // without repeating a full copy lesson above every tap.
+ if(view.finished||view.phase==='prepare'){
+  details.append(flow,copy);
+  root.append(details);
+ }else{
+  root.append(flow);
+  if(view.copyText!==null&&!view.pasted&&view.phase==='destination')root.append(copy);
+  else details.append(copy);
+  root.append(details);
+ }
  return root;
 }

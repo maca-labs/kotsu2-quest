@@ -31,7 +31,9 @@ function preparationNote({accounts, data, simulationTime}, route) {
 }
 
 export function getExitTrialSlip(state, task, action) {
-  if (!trialTasks.has(task) || !task.actions.includes(action)) return null;
+  if(!action||action.decision||!task?.actions?.includes(action))return null;
+  const original=[...trialTasks].find(t=>t.id===task.id&&t.scenarioId===task.scenarioId&&t.routeId===task.routeId);
+  if(!original?.actions.some(a=>a.id===action.id))return null;
   const scenario = state?.financialScenarios?.[task.scenarioId];
   if (!scenario) return null;
   const {accounts, data} = scenario;

@@ -76,7 +76,9 @@ function savedShop(chapterId,mode='ok'){
  const storage=fs.readFileSync(new URL('../js/storage.js',import.meta.url),'utf8').replace(/^import[^\n]+\n/,'').replaceAll('export ','');
  vm.runInContext(storage+'\nvar store=new SaveStore();store.writable=true;store.seenRevision=state.revision;',context);
  if(mode==='conflict')vm.runInContext("store.save=()=>{throw new Error('別タブが編集中');};",context);
- for(const name of ['act','leaveShop'])vm.runInContext(source.split('\n').find(line=>line.startsWith(`function ${name}(`)),context);
+ const operation=source.slice(source.indexOf('function act('),source.indexOf('function ensureStarted('));
+ vm.runInContext(operation,context);
+ vm.runInContext(source.split('\n').find(line=>line.startsWith('function leaveShop(')),context);
  return context;
 }
 
