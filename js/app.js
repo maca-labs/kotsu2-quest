@@ -48,6 +48,10 @@ trackEncounterInputs(document);
 // Only guard successful transitions. Dragging, typing and keyboard navigation stay immediate.
 let tapOrigin=null,tapGuard=null;
 let lastPress=null;
+// Deliberate typing or picking an option ends the burst, even in a fast form.
+document.addEventListener('input',event=>{
+ if(event.target.matches('select,textarea,input:not([readonly]):not([type="checkbox"])'))tapGuard=null;
+},true);
 document.addEventListener('pointerdown',event=>{
  lastPress={at:performance.now(),x:event.clientX,y:event.clientY};
  if(tapGuard&&lastPress.at-tapGuard.at<420&&Math.hypot(lastPress.x-tapGuard.x,lastPress.y-tapGuard.y)<44){
@@ -611,7 +615,7 @@ function hintsFor(task,step,key){
  update();return box;
 }
 function trialResult(q,rv,rs,same=false){
- return card([small('手帳に記録しました'),h('h2',{},same?'同じ条件で、操作を復習できた！':'自分で確かめられた！'),
+ return card([small('手帳に記録しました'),h('h2',{},same?'同じ条件で、操作を復習できた！':rs.challengeVersion&&!rs.hintLevel?'自分で確かめられた！':'最後まで確かめられた！'),
   p(same?'今回は本編と同じ条件です。方向・倍率・値動きのどれかを変えると、別条件の確認として記録されます。':rv.explanation??rv.tasks?.at(-1)?.explanation??questBrief(q).client+'と一緒に、最後の操作まで確かめたよ。','trail-answer'),
   q.id==='LD-01'?compareLoans():null,p(assistance(rs)),small('練習用の残高とXPはそのままだよ。'),h('div',{class:'trail-pair'},
   btn(rv.fields?'この条件でもう一度':/^CH-[0-4]$/.test(q.chapterId)?'別の条件でもう一度':'もう一度練習する',()=>startReview(q)),
